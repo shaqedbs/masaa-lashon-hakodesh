@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F766E" />
+      <stop offset="100%" stop-color="#0B5550" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)" />
+  <circle cx="64" cy="68" r="44" fill="#FFFBF2" opacity="0.14" />
+  <!-- Hoopoe crown crest -->
+  <path d="M46 42 C40 24, 52 18, 56 32 C60 16, 72 16, 70 33 C76 20, 88 26, 80 42 Z" fill="url(#gold)" stroke="#78350F" stroke-width="2.5" stroke-linejoin="round" />
+  <circle cx="48" cy="24" r="3" fill="#1E293B" />
+  <circle cx="63" cy="20" r="3" fill="#1E293B" />
+  <circle cx="79" cy="26" r="3" fill="#1E293B" />
+  <!-- Hoopoe head & body -->
+  <ellipse cx="64" cy="74" rx="28" ry="30" fill="#F59E0B" />
+  <ellipse cx="64" cy="84" rx="20" ry="18" fill="#FEF3C7" />
+  <circle cx="64" cy="52" r="20" fill="#FBBF24" />
+  <!-- Wings with black/white stripes -->
+  <path d="M35 66 Q24 80 39 94 Q44 82 43 68 Z" fill="#1E293B" />
+  <path d="M36 74 Q32 80 39 86" stroke="#FFFBF2" stroke-width="3" fill="none" stroke-linecap="round" />
+  <path d="M93 66 Q104 80 89 94 Q84 82 85 68 Z" fill="#1E293B" />
+  <path d="M92 74 Q96 80 89 86" stroke="#FFFBF2" stroke-width="3" fill="none" stroke-linecap="round" />
+  <!-- Eyes & Beak -->
+  <circle cx="56" cy="50" r="4" fill="#0F172A" />
+  <circle cx="57" cy="49" r="1.4" fill="#FFFFFF" />
+  <circle cx="72" cy="50" r="4" fill="#0F172A" />
+  <circle cx="73" cy="49" r="1.4" fill="#FFFFFF" />
+  <path d="M60 56 L64 68 L68 56 Z" fill="#78350F" />
+  <!-- Open book emblem -->
+  <path d="M44 96 Q54 90 64 95 Q74 90 84 96 L84 110 Q74 104 64 109 Q54 104 44 110 Z" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.5" />
+  <line x1="64" y1="95" x2="64" y2="109" stroke="#0F766E" stroke-width="2" />
+</svg>

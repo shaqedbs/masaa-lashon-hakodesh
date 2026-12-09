@@ -1,0 +1,280 @@
+export type GradeLevel = 'א' | 'ב' | 'ג' | 'ד' | 'ה' | 'ו';
+export type ClassNumber = 1 | 2 | 3;
+export type ChumashName = 'בראשית' | 'שמות' | 'ויקרא' | 'במדבר' | 'דברים';
+export type UserRole = 'student' | 'teacher' | 'ulpan_teacher' | 'principal';
+export type Gender = 'male' | 'female';
+export type AgeSkin = 'young' | 'older';
+export type StationNumber = 1 | 2 | 3 | 4 | 5 | 6;
+
+export type FrenchLiteracy = 'spoken_only' | 'reads_french';
+export type UlpanStage = 'none' | 'pre_reader' | 'technical_reader' | 'developing_olim';
+export type TimeInIsrael = 'born_in_israel' | 'under_6m' | '6m_to_1y' | '1y_to_3y' | 'over_3y';
+
+export type ErrorCategory =
+  | 'gutturals'
+  | 'nikkud'
+  | 'prefixes'
+  | 'false_gender'
+  | 'et_connector'
+  | 'vocab'
+  | 'comprehension'
+  | 'israeli_phrasing';
+
+export type HolidayKey =
+  | 'rosh_hashanah'
+  | 'yom_kippur'
+  | 'sukkot'
+  | 'chanukah'
+  | 'tu_bishvat'
+  | 'purim'
+  | 'pesach'
+  | 'yom_haatzmaut'
+  | 'shavuot';
+
+export interface School {
+  id: string;
+  name: string;
+  stream: 'תתמ"ד';
+  activeGrades: GradeLevel[]; // Pilot starts with ['ב', 'ד'], expands seamlessly to א–ו
+}
+
+export interface Classroom {
+  id: string;
+  schoolId: string;
+  code: string; // e.g., 'B1', 'D1'
+  grade: GradeLevel;
+  classNumber: ClassNumber;
+  genderTrack: 'boys' | 'girls';
+  chumash: ChumashName;
+  teacherId: string;
+  enabled: boolean;
+}
+
+export interface TeacherProfile {
+  id: string;
+  schoolId: string;
+  name: string;
+  email: string;
+  role: 'teacher' | 'ulpan_teacher' | 'principal';
+  classIds: string[];
+  ulpanGroupIds?: string[];
+}
+
+export interface UlpanGroup {
+  id: string;
+  schoolId: string;
+  name: string;
+  stage: Exclude<UlpanStage, 'none'>;
+  description: string;
+  studentIds: string[];
+}
+
+export interface UlpanBonusAssignment {
+  id: string;
+  ulpanTeacherId: string;
+  targetType: 'group' | 'student';
+  targetId: string;
+  title: string;
+  workbookContext: string;
+  activityKind: 'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge';
+  focusGroup?: number;
+  createdAt: string;
+  completedByStudentIds: string[];
+}
+
+export interface UlpanCoordinationNote {
+  id: string;
+  studentId: string;
+  authorName: string;
+  date: string;
+  text: string;
+  workbookTopic?: string;
+}
+
+export type KippahType =
+  | 'seruga-blue'
+  | 'seruga-gold'
+  | 'seruga-green'
+  | 'seruga-sport'
+  | 'velvet-black'
+  | 'nachman-white'
+  | 'none';
+
+export type HairStyle = 'short-neat' | 'curly' | 'side-part' | 'braids' | 'ponytail';
+export type PeyotStyle = 'none' | 'short' | 'medium';
+export type ShirtStyle = 'blue-polo' | 'shabbat-white' | 'olive-hoodie' | 'teal-sport' | 'modest-dress-blue' | 'modest-blouse-cream';
+export type GlassesStyle = 'none' | 'round' | 'sport';
+export type HandAccessory = 'none' | 'chumash' | 'magnifier' | 'compass' | 'scroll' | 'flag' | 'ball';
+export type RoomTheme = 'jerusalem-window' | 'galilee-window' | 'mediterranean-window';
+
+export interface AvatarConfig {
+  gender: Gender;
+  skinTone: '#F6D2B5' | '#E5B48C' | '#C88E63' | '#8D5B3C';
+  hairColor: '#1E1B18' | '#4A3222' | '#7C4F2B' | '#B88340';
+  hairStyle: HairStyle;
+  peyot: PeyotStyle;
+  kippah: KippahType;
+  shirt: ShirtStyle;
+  tzitzitOut: boolean;
+  glasses: GlassesStyle;
+  accessory: HandAccessory;
+  companion: 'hoopoe' | 'dove' | 'gazelle';
+  roomTheme: RoomTheme;
+}
+
+export interface MasteryAxes {
+  decoding: number;      // 1.0 - 6.0
+  vocabulary: number;    // 1.0 - 6.0
+  comprehension: number; // 1.0 - 6.0
+  expression: number;    // 1.0 - 6.0
+}
+
+export interface ErrorEntry {
+  id: string;
+  category: ErrorCategory;
+  itemId: string;
+  promptNikud: string;
+  expectedNikud: string;
+  givenAnswer: string;
+  meaningHe?: string;
+  meaningFr?: string;
+  timestamp: string;
+  nextReviewAt: string;
+  attempts: number;
+  resolved: boolean;
+}
+
+export interface VoucherRedemption {
+  id: string;
+  voucherId: string;
+  title: string;
+  cost: number;
+  requestedAt: string;
+  status: 'pending' | 'approved' | 'delivered';
+}
+
+export interface AudioPrefs {
+  voiceTone: 'clear' | 'warm';
+  voicePack?: 'default' | 'male' | 'female'; // Ready for multi-voice studio packs
+  speed: 0.82 | 0.95 | 1.12;
+  quietMode: boolean;
+}
+
+export interface StudentProfile {
+  id: string;
+  classId: string;
+  name: string;
+  gender: Gender;
+  pinHash: string;
+  pinType: 'digits' | 'symbols';
+  ageSkin: AgeSkin;
+  frenchLiteracy: FrenchLiteracy;
+  ulpanStage: UlpanStage;
+  timeInIsrael: TimeInIsrael;
+  inUlpan: boolean;
+  ulpanGroupId?: string;
+  avatar: AvatarConfig;
+  ownedItemIds: string[];
+  powerUps: {
+    freezeTimer: number;
+    nikudLens: number;
+  };
+  effortCoins: number;
+  totalEffortPoints: number;
+  streakDays: number;
+  lastPracticeDate: string; // YYYY-MM-DD
+  placementCompleted: boolean;
+  mastery: MasteryAxes;
+  currentStation: StationNumber;
+  gateClearedStations: StationNumber[];
+  errorLog: ErrorEntry[];
+  completedPassages: string[];
+  completedQuests: string[];
+  completedHolidays: HolidayKey[];
+  audioPrefs: AudioPrefs;
+  vouchersRedeemed: VoucherRedemption[];
+  recentActivityDates: string[];
+}
+
+export interface CustomWordItem {
+  id: string;
+  textNikud: string;
+  textPlain: string;
+  speechText?: string;
+  meaningHe: string;
+  meaningFr?: string;
+  exampleNikud?: string;
+  customAudioDataUrl?: string; // Teacher recorded audio via MediaRecorder
+}
+
+export interface TeacherAssignment {
+  id: string;
+  classId: string;
+  teacherId: string;
+  title: string;
+  description: string;
+  createdAt: string;
+  dueDate?: string;
+  targetType: 'class' | 'group' | 'student';
+  targetStudentIds?: string[];
+  targetGroupLabel?: string;
+  isQuiz: boolean; // When true, locks French hints & Peeking Nikkud
+  kind: 'builtin_pack' | 'custom_words' | 'custom_passage';
+  builtInPackId?: string;
+  customWords?: CustomWordItem[];
+  customPassage?: {
+    titleNikud: string;
+    bodyNikud: string;
+    bodyPlain: string;
+    questions: {
+      prompt: string;
+      options: string[];
+      correctIndex: number;
+    }[];
+  };
+  results: Record<
+    string,
+    {
+      completedAt: string;
+      scorePercent: number;
+      mistakesCount: number;
+      timeSpentSec: number;
+    }
+  >;
+}
+
+export interface TeacherVoucherDefinition {
+  id: string;
+  classId: string;
+  title: string;
+  description: string;
+  cost: number;
+  icon: string;
+}
+
+export interface AppDatabase {
+  version: number;
+  school: School;
+  classrooms: Classroom[];
+  teachers: TeacherProfile[];
+  students: StudentProfile[];
+  assignments: TeacherAssignment[];
+  teacherVouchers: TeacherVoucherDefinition[];
+  ulpanGroups: UlpanGroup[];
+  ulpanBonuses: UlpanBonusAssignment[];
+  coordinationNotes: UlpanCoordinationNote[];
+}
+
+// Phase-2 AI interface ready without any breaking changes
+export interface SpeechEvaluationResult {
+  transcript: string;
+  accuracyPercent: number;
+  mispronouncedWords: string[];
+  encouragingFeedbackHe: string;
+}
+
+export interface AIFeedbackProvider {
+  isAvailable(): boolean;
+  evaluateReadingAloud(audioBlob: Blob, expectedText: string): Promise<SpeechEvaluationResult>;
+  reviewFreeWriting(studentText: string, promptHe: string, level: number): Promise<string>;
+}

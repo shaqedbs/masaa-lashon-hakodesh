@@ -1,0 +1,82 @@
+@keyframes driftCloud {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(18px) translateY(-4px);
+  }
+}
+
+@keyframes driftCloudSlow {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(-22px);
+  }
+}
+
+@keyframes bobGentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes sparklePulse {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.18) rotate(8deg);
+    opacity: 1;
+  }
+}
+
+@keyframes coinPop {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.anim-cloud {
+  animation: driftCloud 12s ease-in-out infinite;
+}
+
+.anim-cloud-slow {
+  animation: driftCloudSlow 16s ease-in-out infinite;
+}
+
+.anim-bob {
+  animation: bobGentle 3.6s ease-in-out infinite;
+}
+
+.anim-sparkle {
+  animation: sparklePulse 3s ease-in-out infinite;
+}
+
+.anim-pop {
+  animation: coinPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-cloud,
+  .anim-cloud-slow,
+  .anim-bob,
+  .anim-sparkle,
+  .anim-pop {
+    animation: none !important;
+  }
+}

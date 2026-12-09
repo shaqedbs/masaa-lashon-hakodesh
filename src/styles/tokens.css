@@ -1,0 +1,62 @@
+:root {
+  /* Palette: Sunlit Israeli Storybook-Game */
+  --bg-cream: #FFFBF2;
+  --bg-warm: #FEF3C7;
+  --bg-sky-top: #E0F2FE;
+  --bg-sky-bottom: #FFFBF2;
+  --surface-card: #FFFFFF;
+  --surface-soft: #F8F5EC;
+
+  --teal-primary: #0F766E;
+  --teal-dark: #0B5550;
+  --teal-soft: #CCFBF1;
+  --teal-ink: #115E59;
+
+  --gold-primary: #D97706;
+  --gold-bright: #F59E0B;
+  --gold-soft: #FEF3C7;
+  --gold-dark: #92400E;
+
+  --olive-primary: #16A34A;
+  --olive-soft: #DCFCE7;
+  --olive-dark: #166534;
+
+  --coral-primary: #E06D53;
+  --coral-soft: #FFE8E1;
+
+  --sky-accent: #0284C7;
+  --sky-soft: #E0F2FE;
+
+  --text-ink: #1E293B;
+  --text-muted: #475569;
+  --text-soft: #64748B;
+
+  --border-subtle: #E5DEC9;
+  --border-strong: #D4C8A8;
+
+  /* Typography */
+  --font-display: 'Rubik', 'Heebo', system-ui, sans-serif;
+  --font-body: 'Heebo', 'Rubik', system-ui, sans-serif;
+  --font-nikud: 'Frank Ruhl Libre', 'Noto Serif Hebrew', serif;
+
+  /* Radii & Depth */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+
+  --shadow-card: 0 4px 14px rgba(30, 41, 59, 0.06), 0 2px 0 rgba(212, 200, 168, 0.7);
+  --shadow-tactile: 0 4px 0 rgba(11, 85, 80, 0.9);
+  --shadow-gold-tactile: 0 4px 0 #B45309;
+  --shadow-float: 0 12px 30px rgba(15, 118, 110, 0.14);
+
+  /* Modern Web Guidance: Target sizes */
+  --target-size: 24px;
+  --nav-bottom-height: 68px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}

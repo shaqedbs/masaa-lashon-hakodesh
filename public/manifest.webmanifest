@@ -1,0 +1,21 @@
+{
+  "name": "מסע בארץ לשון הקודש",
+  "short_name": "לשון הקודש",
+  "description": "אפליקציה חינוכית משחקית ללימוד וחיזוק העברית לתלמידים דוברי צרפתית בבית ספר תתמ\"ד",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "he",
+  "background_color": "#FFFBF2",
+  "theme_color": "#0F766E",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
