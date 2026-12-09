@@ -1,11 +1,5 @@
 import React from 'react';
-import type {
-  AvatarConfig,
-  BaseAvatarId,
-  WearableHatId,
-  WearableScarfId,
-  WearableSunglassesId,
-} from '../types/models';
+import type { AvatarConfig, BaseAvatarId, RoomTheme } from '../types/models';
 import { resolvePublicUrl } from '../services/speechEngine';
 
 interface ToraniAvatarProps {
@@ -15,29 +9,14 @@ interface ToraniAvatarProps {
   className?: string;
 }
 
-const WEARABLE_BOXES: Record<
-  Exclude<WearableHatId | WearableSunglassesId | WearableScarfId, 'none'>,
-  { left: string; top: string; width: string }
-> = {
-  'hat-tembel': { left: '23%', top: '-0.5%', width: '54%' },
-  'hat-explorer': { left: '18%', top: '-0.5%', width: '64%' },
-  'hat-winter': { left: '29.5%', top: '-7.2%', width: '41%' },
-  'shades-aviator': { left: '29%', top: '38.6%', width: '42%' },
-  'shades-sport': { left: '29.2%', top: '38.2%', width: '41.6%' },
-  'shades-round': { left: '29%', top: '38.6%', width: '42%' },
-  'scarf-blue': { left: '28%', top: '69.5%', width: '44%' },
-  'scarf-gold': { left: '28%', top: '69.5%', width: '44%' },
-  'scarf-forest': { left: '28%', top: '69.5%', width: '44%' },
-};
-
 const ROOM_FRAME_STYLES: Record<
-  string,
+  RoomTheme,
   { border: string; shadow: string; badge: string; badgeColor: string; bgGrad: string }
 > = {
   'jerusalem-window': {
     border: '#F59E0B',
     shadow: '0 8px 22px rgba(245, 158, 11, 0.25)',
-    badge: 'ירושלים',
+    badge: 'ירושלים של זהב',
     badgeColor: '#92400E',
     bgGrad: 'linear-gradient(180deg, #E0F2FE 0%, #FEF3C7 100%)',
   },
@@ -55,6 +34,31 @@ const ROOM_FRAME_STYLES: Record<
     badgeColor: '#075985',
     bgGrad: 'linear-gradient(180deg, #BAE6FD 0%, #E0F2FE 100%)',
   },
+  'shkediya-spring': {
+    border: '#EC4899',
+    shadow: '0 8px 22px rgba(236, 72, 153, 0.22)',
+    badge: 'פריחת השקדייה',
+    badgeColor: '#9D174D',
+    bgGrad: 'linear-gradient(180deg, #FCE7F3 0%, #FDF2F8 100%)',
+  },
+  'chumash-gold': {
+    border: '#7C3AED',
+    shadow: '0 8px 22px rgba(124, 58, 237, 0.22)',
+    badge: 'כתר תורה',
+    badgeColor: '#5B21B6',
+    bgGrad: 'linear-gradient(180deg, #EDE9FE 0%, #FEF3C7 100%)',
+  },
+};
+
+const COMPANION_BADGES: Record<
+  NonNullable<AvatarConfig['companion']>,
+  { emoji: string; label: string; bg: string; border: string }
+> = {
+  hoopoe: { emoji: '🐦', label: 'דוכיפת חוקר', bg: '#FFFFFF', border: '#0D9488' },
+  dove: { emoji: '🕊️', label: 'יונת ירושלים', bg: '#F0F9FF', border: '#0284C7' },
+  gazelle: { emoji: '🦌', label: 'יעל עין גדי', bg: '#FFFBEB', border: '#D97706' },
+  'hoopoe-winter': { emoji: '🧣', label: 'דוכיפת החורף', bg: '#ECFEFF', border: '#0891B2' },
+  'hoopoe-scholar': { emoji: '📜', label: 'דוכיפת תלמיד חכם', bg: '#F5F3FF', border: '#7C3AED' },
 };
 
 export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
@@ -64,10 +68,10 @@ export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
   className = '',
 }) => {
   const baseId: BaseAvatarId = avatar.baseAvatarId || 'base-1';
-  const hat: WearableHatId = avatar.hat || 'none';
-  const sunglasses: WearableSunglassesId = avatar.sunglasses || 'none';
-  const scarf: WearableScarfId = avatar.scarf || 'none';
-  const room = ROOM_FRAME_STYLES[avatar.roomTheme || 'jerusalem-window'] || ROOM_FRAME_STYLES['jerusalem-window'];
+  const roomKey: RoomTheme = (avatar.roomTheme as RoomTheme) || 'jerusalem-window';
+  const room = ROOM_FRAME_STYLES[roomKey] || ROOM_FRAME_STYLES['jerusalem-window'];
+  const companionKey = avatar.companion || 'hoopoe';
+  const companion = COMPANION_BADGES[companionKey] || COMPANION_BADGES.hoopoe;
 
   const radius = size <= 70 ? Math.round(size * 0.28) : 24;
 
@@ -89,9 +93,9 @@ export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
         flexShrink: 0,
       }}
       role="img"
-      aria-label="אווטאר התלמיד"
+      aria-label={`אווטאר התלמיד (${companion.label})`}
     >
-      {/* Layer 1: Nano Banana Illustrated Base Portrait */}
+      {/* Clean Nano Banana Illustrated Base Portrait — zero floating stickers */}
       <img
         src={resolvePublicUrl(`/images/avatars/${baseId}.webp`)}
         alt="דמות התלמיד"
@@ -106,69 +110,41 @@ export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
         }}
       />
 
-      {/* Layer 2: Knitted Scarf around Neck */}
-      {scarf !== 'none' && (
-        <img
-          src={resolvePublicUrl(`/images/wearables/${scarf}.png`)}
-          alt=""
-          aria-hidden="true"
+      {/* Learning Companion Corner Emblem (never overlaps face or neck) */}
+      {size >= 72 && (
+        <span
+          title={companion.label}
           style={{
             position: 'absolute',
-            left: WEARABLE_BOXES[scarf].left,
-            top: WEARABLE_BOXES[scarf].top,
-            width: WEARABLE_BOXES[scarf].width,
-            height: 'auto',
+            bottom: 6,
+            left: 6,
+            width: size >= 130 ? 34 : 26,
+            height: size >= 130 ? 34 : 26,
+            borderRadius: '50%',
+            background: companion.bg,
+            border: `2px solid ${companion.border}`,
+            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.18)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: size >= 130 ? '1.1rem' : '0.86rem',
             pointerEvents: 'none',
-            filter: 'drop-shadow(0 3px 5px rgba(15, 23, 42, 0.22))',
           }}
-        />
+        >
+          {companion.emoji}
+        </span>
       )}
 
-      {/* Layer 3: Sunglasses on Eyes */}
-      {sunglasses !== 'none' && (
-        <img
-          src={resolvePublicUrl(`/images/wearables/${sunglasses}.png`)}
-          alt=""
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            left: WEARABLE_BOXES[sunglasses].left,
-            top: WEARABLE_BOXES[sunglasses].top,
-            width: WEARABLE_BOXES[sunglasses].width,
-            height: 'auto',
-            pointerEvents: 'none',
-            filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.28))',
-          }}
-        />
-      )}
-
-      {/* Layer 4: Hat resting cleanly above eyebrows */}
-      {hat !== 'none' && (
-        <img
-          src={resolvePublicUrl(`/images/wearables/${hat}.png`)}
-          alt=""
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            left: WEARABLE_BOXES[hat].left,
-            top: WEARABLE_BOXES[hat].top,
-            width: WEARABLE_BOXES[hat].width,
-            height: 'auto',
-            pointerEvents: 'none',
-            filter: 'drop-shadow(0 4px 7px rgba(15, 23, 42, 0.24))',
-          }}
-        />
-      )}
-
+      {/* Room / Landscape Frame Pill */}
       {showRoom && size >= 110 && (
         <span
           style={{
             position: 'absolute',
             bottom: 6,
             right: 6,
-            background: 'rgba(255, 255, 255, 0.88)',
+            background: 'rgba(255, 255, 255, 0.92)',
             color: room.badgeColor,
-            fontSize: '0.68rem',
+            fontSize: '0.67rem',
             fontWeight: 800,
             padding: '2px 7px',
             borderRadius: 999,

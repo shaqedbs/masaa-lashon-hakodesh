@@ -3,11 +3,13 @@ import { ArrowRight, CheckCircle2, Volume2, XCircle } from 'lucide-react';
 import type { ErrorEntry, StudentProfile } from '../../types/models';
 import { READING_DETECTIVE_BANK, type ReadingDetectiveItem } from '../../data/readingDetectiveBank';
 import { playItemAudio, stopSpeech } from '../../services/speechEngine';
+import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
 
 interface ReadingDetectiveGameProps {
   student: StudentProfile;
+  isQuiz?: boolean;
   onExit: () => void;
   onFinishRound: (result: {
     accuracyPercent: number;
@@ -27,6 +29,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
   student,
+  isQuiz = false,
   onExit,
   onFinishRound,
 }) => {
@@ -39,8 +42,12 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
   }, [student.currentStation]);
 
   const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [correctCount, setCorrectCount] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const [wrongOpts, setWrongOpts] = useState<string[]>([]);
+  const [hadError, setHadError] = useState(false);
+  const [attemptCount, setAttemptCount] = useState(0);
+  const [retryBanner, setRetryBanner] = useState<string | null>(null);
+  const [firstTryScore, setFirstTryScore] = useState(0);
   const [mistakes, setMistakes] = useState<
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
@@ -52,12 +59,28 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
   }, [item]);
 
   const handleChoose = (opt: string) => {
-    if (selected !== null) return;
-    setSelected(opt);
+    if (solved || wrongOpts.includes(opt)) return;
     const isRight = opt === item.targetNikud;
+
     if (isRight) {
-      setCorrectCount((c) => c + 1);
-    } else {
+      setSolved(true);
+      setRetryBanner(null);
+      if (!hadError) {
+        setFirstTryScore((c) => c + 1);
+      }
+      if (!student.audioPrefs.quietMode) {
+        void playItemAudio(`${item.id}_sent`, student.audioPrefs);
+      }
+      return;
+    }
+
+    const nextAttempt = attemptCount + 1;
+    setWrongOpts((prev) => [...prev, opt]);
+    setAttemptCount(nextAttempt);
+    setRetryBanner(getEncouragingRetryMessage(nextAttempt, student.gender, 'choice'));
+
+    if (!hadError) {
+      setHadError(true);
       setMistakes((prev) => [
         ...prev,
         {
@@ -71,18 +94,19 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
         },
       ]);
     }
-    if (!student.audioPrefs.quietMode) {
-      void playItemAudio(`${item.id}_sent`, student.audioPrefs);
-    }
   };
 
   const handleNext = () => {
     stopSpeech();
     if (index + 1 < roundItems.length) {
       setIndex(index + 1);
-      setSelected(null);
+      setSolved(false);
+      setWrongOpts([]);
+      setHadError(false);
+      setAttemptCount(0);
+      setRetryBanner(null);
     } else {
-      const accuracy = Math.round((correctCount / roundItems.length) * 100);
+      const accuracy = Math.round((firstTryScore / roundItems.length) * 100);
       onFinishRound({
         accuracyPercent: accuracy,
         itemLevel: item.level,
@@ -93,8 +117,23 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <button type="button" className="btn-soft" onClick={() => { stopSpeech(); onExit(); }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+        }}
+      >
+        <button
+          type="button"
+          className="btn-soft"
+          onClick={() => {
+            stopSpeech();
+            onExit();
+          }}
+        >
           <ArrowRight size={17} aria-hidden="true" />
           חזרה למפה
         </button>
@@ -104,18 +143,29 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
       </div>
 
       <div className="game-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            marginBottom: '1rem',
+          }}
+        >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-            <h2 style={{ fontSize: '1.25rem', color: 'var(--teal-dark)' }}>הַאֲזֵן לַמִּלָּה וּבְחַר אֶת הַכְּתִיב הַמְּדֻיָּק:</h2>
+            <h2 style={{ fontSize: '1.25rem', color: 'var(--teal-dark)' }}>
+              הַאֲזֵן לַמִּלָּה וּבְחַר אֶת הַכְּתִיב הַמְּדֻיָּק:
+            </h2>
             <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--text-muted)' }}>
               {item.meaningHe}
             </p>
             <FrenchSupportPill
-              key={`fr-${item.id}`}
               student={student}
               frKey={item.id}
               writtenFr={item.meaningFr}
-              label="משמעות בצרפתית"
+              isQuiz={isQuiz}
+              label="תרגום המילה לצרפתית"
               compact
             />
           </div>
@@ -140,8 +190,11 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
             textAlign: 'center',
           }}
         >
-          <div className="nikud-text" style={{ fontSize: 'clamp(1.25rem, 1.05rem + 0.8vw, 1.7rem)', fontWeight: 700, color: '#1E293B' }}>
-            {selected ? item.sentenceNikud.replace('___', item.targetNikud) : item.sentenceNikud}
+          <div
+            className="nikud-text"
+            style={{ fontSize: 'clamp(1.25rem, 1.05rem + 0.8vw, 1.7rem)', fontWeight: 700, color: '#1E293B' }}
+          >
+            {solved ? item.sentenceNikud.replace('___', item.targetNikud) : item.sentenceNikud}
           </div>
         </div>
 
@@ -149,23 +202,21 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
         <div className="options-grid">
           {options.map((opt) => {
             const isCorrect = opt === item.targetNikud;
-            const isPicked = opt === selected;
+            const isWrongPicked = wrongOpts.includes(opt);
             let borderColor = 'var(--border-subtle)';
             let bg = '#FFFFFF';
-            if (selected) {
-              if (isCorrect) {
-                borderColor = '#16A34A';
-                bg = '#DCFCE7';
-              } else if (isPicked) {
-                borderColor = '#DC2626';
-                bg = '#FEE2E2';
-              }
+            if (solved && isCorrect) {
+              borderColor = '#16A34A';
+              bg = '#DCFCE7';
+            } else if (isWrongPicked) {
+              borderColor = '#DC2626';
+              bg = '#FEE2E2';
             }
             return (
               <button
                 key={opt}
                 type="button"
-                disabled={selected !== null}
+                disabled={solved || isWrongPicked}
                 onClick={() => handleChoose(opt)}
                 className="nikud-word-big"
                 style={{
@@ -174,8 +225,8 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
                   border: `2.5px solid ${borderColor}`,
                   background: bg,
                   color: 'var(--text-ink)',
-                  opacity: 1,
-                  boxShadow: selected ? 'none' : '0 3px 0 var(--border-subtle)',
+                  opacity: isWrongPicked && !solved ? 0.68 : 1,
+                  boxShadow: solved ? 'none' : '0 3px 0 var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -183,31 +234,65 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
                 }}
               >
                 <span>{opt}</span>
-                {selected && isCorrect && <CheckCircle2 size={22} color="#16A34A" />}
-                {selected && isPicked && !isCorrect && <XCircle size={22} color="#DC2626" />}
+                {solved && isCorrect && <CheckCircle2 size={22} color="#16A34A" />}
+                {isWrongPicked && !isCorrect && <XCircle size={22} color="#DC2626" />}
               </button>
             );
           })}
         </div>
 
-        {selected && (
-          <div className="anim-pop" style={{ marginTop: '1.15rem', padding: '1rem', borderRadius: 16, background: '#F8FAFC', border: '1.5px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <HoopoeMascot
-              mood={selected === item.targetNikud ? 'happy' : 'encouraging'}
-              size={64}
-              message={item.tipHe}
-            />
+        {retryBanner && !solved && (
+          <div
+            className="anim-pop"
+            style={{
+              marginTop: '1rem',
+              padding: '0.9rem',
+              borderRadius: 16,
+              background: '#FFFBEB',
+              border: '2px solid #FDE68A',
+            }}
+          >
+            <HoopoeMascot mood="encouraging" size={54} message={retryBanner} />
+          </div>
+        )}
+
+        {solved && (
+          <div
+            className="anim-pop"
+            style={{
+              marginTop: '1.15rem',
+              padding: '1rem',
+              borderRadius: 16,
+              background: '#F0FDF4',
+              border: '2px solid #86EFAC',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+            }}
+          >
+            <div style={{ fontWeight: 800, color: '#166534' }}>
+              {getSuccessMessage(student.gender, !hadError)}
+            </div>
+            <HoopoeMascot mood="happy" size={62} message={item.tipHe} />
             <div>
               <FrenchSupportPill
-                key={`tip-${item.id}`}
                 student={student}
                 frKey={`${item.id}_tip`}
                 writtenFr={item.tipFr}
+                isQuiz={isQuiz}
                 label="הסבר דקדוקי בצרפתית"
                 compact
               />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+              }}
+            >
               <button
                 type="button"
                 className="btn-soft"

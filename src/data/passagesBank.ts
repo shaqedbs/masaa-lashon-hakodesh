@@ -1,4 +1,6 @@
 import type { HolidayKey } from '../types/models';
+import { EXISTING_PASSAGES_FR } from './passagesFrenchMap';
+import { YEAR_LONG_PASSAGES } from './passagesBankYear';
 
 export interface PassageGloss {
   word: string;
@@ -10,9 +12,11 @@ export interface PassageGloss {
 
 export interface PassageQuestion {
   id: string;
-  type: 'literal' | 'inference' | 'proof';
+  type: 'literal' | 'inference' | 'proof' | 'vocab_context';
   promptNikud: string;
   promptPlain: string;
+  promptFr?: string;
+  frKey?: string;
   optionsNikud?: string[];
   optionsPlain?: string[];
   correctIndex?: number;
@@ -34,11 +38,12 @@ export interface ReadingPassage {
   paragraphsNikud: string[];
   paragraphsPlain: string[];
   speechText: string; // Full clean vocalized text for natural narration
+  translationFr?: string;
   glossary: PassageGloss[];
   questions: PassageQuestion[];
 }
 
-export const PASSAGES_BANK: ReadingPassage[] = [
+export const CORE_PASSAGES: ReadingPassage[] = [
   // =========================================================================
   // 1–4: חורף וציפורים נודדות (4 קטעים מדורגים)
   // =========================================================================
@@ -1037,4 +1042,23 @@ export const PASSAGES_BANK: ReadingPassage[] = [
       },
     ],
   },
+];
+
+export const PASSAGES_BANK: ReadingPassage[] = [
+  ...CORE_PASSAGES.map((p) => ({
+    ...p,
+    translationFr: p.translationFr || EXISTING_PASSAGES_FR[p.id]?.translationFr,
+    questions: p.questions.map((q) => ({
+      ...q,
+      promptFr: q.promptFr || EXISTING_PASSAGES_FR[p.id]?.questionFr[q.id],
+      frKey: q.frKey || `${p.id}_${q.id}`,
+    })),
+  })),
+  ...YEAR_LONG_PASSAGES.map((p) => ({
+    ...p,
+    questions: p.questions.map((q) => ({
+      ...q,
+      frKey: q.frKey || `${p.id}_${q.id}`,
+    })),
+  })),
 ];

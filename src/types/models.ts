@@ -169,7 +169,12 @@ export type PeyotStyle = 'none' | 'short' | 'medium';
 export type ShirtStyle = 'blue-polo' | 'shabbat-white' | 'olive-hoodie' | 'teal-sport' | 'modest-dress-blue' | 'modest-blouse-cream';
 export type GlassesStyle = 'none' | 'round' | 'sport';
 export type HandAccessory = 'none' | 'chumash' | 'magnifier' | 'compass' | 'scroll' | 'flag' | 'ball';
-export type RoomTheme = 'jerusalem-window' | 'galilee-window' | 'mediterranean-window';
+export type RoomTheme =
+  | 'jerusalem-window'
+  | 'galilee-window'
+  | 'mediterranean-window'
+  | 'shkediya-spring'
+  | 'chumash-gold';
 
 export interface AvatarConfig {
   gender: Gender;
@@ -186,7 +191,7 @@ export interface AvatarConfig {
   tzitzitOut: boolean;
   glasses: GlassesStyle;
   accessory: HandAccessory;
-  companion: 'hoopoe' | 'dove' | 'gazelle';
+  companion: 'hoopoe' | 'dove' | 'gazelle' | 'hoopoe-winter' | 'hoopoe-scholar';
   roomTheme: RoomTheme;
 }
 
@@ -244,6 +249,7 @@ export interface StudentProfile {
   ulpanGroupId?: string;
   avatar: AvatarConfig;
   ownedItemIds: string[];
+  studyRoomItems?: string[];
   powerUps: {
     freezeTimer: number;
     nikudLens: number;

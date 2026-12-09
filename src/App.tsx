@@ -603,6 +603,15 @@ export function App() {
         if (item.value === 'nikudLens') nextPwr.nikudLens += 1;
         return { ...s, effortCoins: s.effortCoins - item.cost, powerUps: nextPwr };
       }
+      if (item.slot === 'studyRoom') {
+        const nextRoomItems = s.studyRoomItems || [];
+        return {
+          ...s,
+          effortCoins: s.effortCoins - item.cost,
+          studyRoomItems: nextRoomItems.includes(item.value) ? nextRoomItems : [...nextRoomItems, item.value],
+          ownedItemIds: s.ownedItemIds.includes(item.id) ? s.ownedItemIds : [...s.ownedItemIds, item.id],
+        };
+      }
       const av = { ...s.avatar };
       if (item.slot === 'baseAvatar') av.baseAvatarId = item.value as BaseAvatarId;
       if (item.slot === 'hat') av.hat = item.value as WearableHatId;
@@ -674,35 +683,34 @@ export function App() {
       {/* Top Bar */}
       <header className="app-topbar" style={{ top: teacherInspectorMode ? 44 : 0 }}>
         <div className="app-topbar-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <HoopoeMascot size={38} animate={false} />
-            <div>
-              <strong style={{ fontSize: '1.05rem', color: 'var(--teal-dark)' }}>מסע בארץ לשון הקודש</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+            <HoopoeMascot size={36} animate={false} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: '1.02rem', color: 'var(--teal-dark)' }}>מסע בארץ לשון הקודש</strong>
               <span
-                className="pill-badge"
-                style={{ background: '#DCFCE7', color: '#166534', marginRight: 8, fontSize: '0.7rem' }}
+                className="pill-badge hide-mobile"
+                style={{ background: '#DCFCE7', color: '#166534', fontSize: '0.7rem' }}
                 title="כל התקדמות נשמרת אוטומטית על המכשיר"
               >
                 <CheckCircle2 size={12} aria-hidden="true" />
                 נשמר אוטומטית
               </span>
               {previewHolidayOverride && (
-                <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', marginRight: 6, fontSize: '0.72rem' }}>
+                <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
                   תצוגה מקדימה לחג
                 </span>
               )}
             </div>
           </div>
 
-          <AudioControls prefs={activeStudent.audioPrefs} onChange={handleAudioPrefsChange} compact />
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <AudioControls prefs={activeStudent.audioPrefs} onChange={handleAudioPrefsChange} compact popoverMode />
             <span className="pill-badge" style={{ background: '#FFFBEB', color: '#B45309', border: '1px solid #FCD34D' }}>
               🪙 {activeStudent.effortCoins}
             </span>
-            <button type="button" className="btn-soft" onClick={requestStudentExit} style={{ padding: '0.35rem 0.8rem', fontSize: '0.86rem' }}>
+            <button type="button" className="btn-soft" onClick={requestStudentExit} style={{ padding: '0.35rem 0.75rem', fontSize: '0.84rem' }}>
               <LogOut size={15} aria-hidden="true" />
-              שמור וצא
+              צא
             </button>
           </div>
         </div>

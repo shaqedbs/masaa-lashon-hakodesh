@@ -5,6 +5,7 @@ import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
 import { getScaffoldingPolicy } from '../../services/adaptiveEngine';
 import { playItemAudio, stopSpeech } from '../../services/speechEngine';
+import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
 
@@ -58,8 +59,12 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
   const policy = getScaffoldingPolicy(student, isQuiz);
   const [track, setTrack] = useState<'chumash' | 'everyday' | 'false_gender' | 'winter_holidays'>(initialTrack);
   const [index, setIndex] = useState(0);
-  const [selectedMeaning, setSelectedMeaning] = useState<string | null>(null);
-  const [correctCount, setCorrectCount] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const [wrongMeanings, setWrongMeanings] = useState<string[]>([]);
+  const [hadError, setHadError] = useState(false);
+  const [attemptCount, setAttemptCount] = useState(0);
+  const [retryBanner, setRetryBanner] = useState<string | null>(null);
+  const [firstTryScore, setFirstTryScore] = useState(0);
   const [mistakes, setMistakes] = useState<
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
@@ -160,22 +165,42 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     return shuffle([card.meaningHe, ...shuffle(allMeanings).slice(0, 3)]);
   }, [card]);
 
+  const resetCardState = () => {
+    setSolved(false);
+    setWrongMeanings([]);
+    setHadError(false);
+    setAttemptCount(0);
+    setRetryBanner(null);
+  };
+
   const switchTrack = (nextTrack: 'chumash' | 'everyday' | 'false_gender' | 'winter_holidays') => {
     stopSpeech();
     setTrack(nextTrack);
     setIndex(0);
-    setSelectedMeaning(null);
-    setCorrectCount(0);
+    resetCardState();
+    setFirstTryScore(0);
     setMistakes([]);
   };
 
   const handlePickMeaning = (meaning: string) => {
-    if (selectedMeaning !== null) return;
-    setSelectedMeaning(meaning);
+    if (solved || wrongMeanings.includes(meaning)) return;
     const ok = meaning === card.meaningHe;
     if (ok) {
-      setCorrectCount((c) => c + 1);
-    } else {
+      setSolved(true);
+      setRetryBanner(null);
+      if (!hadError) {
+        setFirstTryScore((c) => c + 1);
+      }
+      return;
+    }
+
+    const nextAttempt = attemptCount + 1;
+    setWrongMeanings((prev) => [...prev, meaning]);
+    setAttemptCount(nextAttempt);
+    setRetryBanner(getEncouragingRetryMessage(nextAttempt, student.gender, 'choice'));
+
+    if (!hadError) {
+      setHadError(true);
       setMistakes((prev) => [
         ...prev,
         {
@@ -195,9 +220,9 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     stopSpeech();
     if (index + 1 < cards.length) {
       setIndex(index + 1);
-      setSelectedMeaning(null);
+      resetCardState();
     } else {
-      const accuracy = Math.round((correctCount / cards.length) * 100);
+      const accuracy = Math.round((firstTryScore / cards.length) * 100);
       onFinishRound({
         accuracyPercent: accuracy,
         itemLevel: card.level,
@@ -276,12 +301,11 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         {card.meaningFr && (
           <div style={{ marginBottom: '0.9rem' }}>
             <FrenchSupportPill
-              key={`wb-${card.id}`}
               student={student}
               frKey={card.id}
               writtenFr={card.meaningFr}
               isQuiz={isQuiz}
-              label="רמז בצרפתית"
+              label="תרגום המילה לצרפתית"
               compact
             />
           </div>
@@ -292,23 +316,21 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         <div className="options-grid">
           {distractorPool.map((m) => {
             const isCorrect = m === card.meaningHe;
-            const isPicked = m === selectedMeaning;
+            const isWrongPicked = wrongMeanings.includes(m);
             let border = 'var(--border-subtle)';
             let bg = '#FFFFFF';
-            if (selectedMeaning) {
-              if (isCorrect) {
-                border = '#16A34A';
-                bg = '#DCFCE7';
-              } else if (isPicked) {
-                border = '#DC2626';
-                bg = '#FEE2E2';
-              }
+            if (solved && isCorrect) {
+              border = '#16A34A';
+              bg = '#DCFCE7';
+            } else if (isWrongPicked) {
+              border = '#DC2626';
+              bg = '#FEE2E2';
             }
             return (
               <button
                 key={m}
                 type="button"
-                disabled={selectedMeaning !== null}
+                disabled={solved || isWrongPicked}
                 onClick={() => handlePickMeaning(m)}
                 className="nikud-text"
                 style={{
@@ -316,7 +338,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
                   borderRadius: 16,
                   border: `2px solid ${border}`,
                   background: bg,
-                  opacity: 1,
+                  opacity: isWrongPicked && !solved ? 0.68 : 1,
                   textAlign: 'right',
                   fontSize: '1.04rem',
                   fontWeight: 600,
@@ -328,17 +350,44 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
                 }}
               >
                 <span>{m}</span>
-                {selectedMeaning && isCorrect && <CheckCircle2 size={20} color="#16A34A" />}
-                {selectedMeaning && isPicked && !isCorrect && <XCircle size={20} color="#DC2626" />}
+                {solved && isCorrect && <CheckCircle2 size={20} color="#16A34A" />}
+                {isWrongPicked && !isCorrect && <XCircle size={20} color="#DC2626" />}
               </button>
             );
           })}
         </div>
 
-        {selectedMeaning && (
-          <div className="anim-pop" style={{ marginTop: '1rem', padding: '1rem', borderRadius: 16, background: '#F8FAFC', border: '1.5px solid var(--border-subtle)' }}>
+        {retryBanner && !solved && (
+          <div
+            className="anim-pop"
+            style={{
+              marginTop: '1rem',
+              padding: '0.9rem',
+              borderRadius: 16,
+              background: '#FFFBEB',
+              border: '2px solid #FDE68A',
+            }}
+          >
+            <HoopoeMascot mood="encouraging" size={54} message={retryBanner} />
+          </div>
+        )}
+
+        {solved && (
+          <div
+            className="anim-pop"
+            style={{
+              marginTop: '1rem',
+              padding: '1rem',
+              borderRadius: 16,
+              background: '#F0FDF4',
+              border: '2px solid #86EFAC',
+            }}
+          >
+            <div style={{ fontWeight: 800, color: '#166534', marginBottom: '0.45rem' }}>
+              {getSuccessMessage(student.gender, !hadError)}
+            </div>
             <HoopoeMascot
-              mood={selectedMeaning === card.meaningHe ? 'happy' : 'encouraging'}
+              mood="happy"
               size={60}
               message={
                 card.noteHe ||

@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, RotateCcw, Volume2, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lightbulb, RotateCcw, Volume2 } from 'lucide-react';
 import type { ErrorEntry, StudentProfile } from '../../types/models';
 import { SENTENCE_BANK } from '../../data/sentenceBank';
 import { playItemAudio, stopSpeech } from '../../services/speechEngine';
+import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
 
 interface SentenceArchitectGameProps {
   student: StudentProfile;
+  isQuiz?: boolean;
   onExit: () => void;
   onFinishRound: (result: {
     accuracyPercent: number;
@@ -27,6 +29,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
   student,
+  isQuiz = false,
   onExit,
   onFinishRound,
 }) => {
@@ -37,8 +40,12 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
 
   const [index, setIndex] = useState(0);
   const [chosenTiles, setChosenTiles] = useState<string[]>([]);
-  const [checkedStatus, setCheckedStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
-  const [correctCount, setCorrectCount] = useState(0);
+  const [checkedStatus, setCheckedStatus] = useState<'idle' | 'retry' | 'correct'>('idle');
+  const [hadError, setHadError] = useState(false);
+  const [attemptCount, setAttemptCount] = useState(0);
+  const [retryBanner, setRetryBanner] = useState<string | null>(null);
+  const [showFirstWordHint, setShowFirstWordHint] = useState(false);
+  const [firstTryScore, setFirstTryScore] = useState(0);
   const [mistakes, setMistakes] = useState<
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
@@ -51,12 +58,14 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
   }, [item]);
 
   const handleAddTile = (text: string) => {
-    if (checkedStatus !== 'idle') return;
+    if (checkedStatus === 'correct') return;
+    if (checkedStatus === 'retry') setCheckedStatus('idle');
     setChosenTiles((prev) => [...prev, text]);
   };
 
   const handleRemoveChosenAt = (idx: number) => {
-    if (checkedStatus !== 'idle') return;
+    if (checkedStatus === 'correct') return;
+    if (checkedStatus === 'retry') setCheckedStatus('idle');
     setChosenTiles((prev) => prev.filter((_, i) => i !== idx));
   };
 
@@ -64,11 +73,26 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
     const built = chosenTiles.join(' ').trim();
     const target = item.wordTilesNikud.join(' ').trim();
     const isRight = built === target;
+
     if (isRight) {
       setCheckedStatus('correct');
-      setCorrectCount((c) => c + 1);
-    } else {
-      setCheckedStatus('wrong');
+      setRetryBanner(null);
+      if (!hadError) {
+        setFirstTryScore((c) => c + 1);
+      }
+      if (!student.audioPrefs.quietMode) {
+        void playItemAudio(item.id, student.audioPrefs, item.speechText);
+      }
+      return;
+    }
+
+    const nextAttempt = attemptCount + 1;
+    setCheckedStatus('retry');
+    setAttemptCount(nextAttempt);
+    setRetryBanner(getEncouragingRetryMessage(nextAttempt, student.gender, 'sentence'));
+
+    if (!hadError) {
+      setHadError(true);
       setMistakes((prev) => [
         ...prev,
         {
@@ -82,9 +106,6 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
         },
       ]);
     }
-    if (!student.audioPrefs.quietMode) {
-      void playItemAudio(item.id, student.audioPrefs, item.speechText);
-    }
   };
 
   const handleNext = () => {
@@ -93,8 +114,12 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
       setIndex(index + 1);
       setChosenTiles([]);
       setCheckedStatus('idle');
+      setHadError(false);
+      setAttemptCount(0);
+      setRetryBanner(null);
+      setShowFirstWordHint(false);
     } else {
-      const accuracy = Math.round((correctCount / roundItems.length) * 100);
+      const accuracy = Math.round((firstTryScore / roundItems.length) * 100);
       onFinishRound({
         accuracyPercent: accuracy,
         itemLevel: item.level,
@@ -117,14 +142,14 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
 
       <div className="game-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
             <h2 className="nikud-text" style={{ fontSize: '1.25rem', color: 'var(--teal-dark)' }}>{item.promptHe}</h2>
             <FrenchSupportPill
-              key={`sp-${item.id}`}
               student={student}
-              frKey={item.id}
+              frKey={`${item.id}_prompt`}
               writtenFr={item.promptFr || item.explanationFr}
-              label="רמז בצרפתית"
+              isQuiz={isQuiz}
+              label="תרגום המשימה לצרפתית"
               compact
             />
           </div>
@@ -142,8 +167,8 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
         <div
           style={{
             minHeight: 74,
-            background: '#FFFBEB',
-            border: `2px dashed ${checkedStatus === 'correct' ? '#16A34A' : checkedStatus === 'wrong' ? '#DC2626' : '#F59E0B'}`,
+            background: checkedStatus === 'correct' ? '#F0FDF4' : '#FFFBEB',
+            border: `2px dashed ${checkedStatus === 'correct' ? '#16A34A' : checkedStatus === 'retry' ? '#F97316' : '#F59E0B'}`,
             borderRadius: 16,
             padding: '0.85rem',
             display: 'flex',
@@ -154,12 +179,15 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
           }}
         >
           {chosenTiles.length === 0 ? (
-            <span style={{ color: '#92400E', fontSize: '0.94rem' }}>הקש על אבני המילים למטה כדי להרכיב את המשפט...</span>
+            <span style={{ color: '#92400E', fontSize: '0.94rem' }}>
+              הקש על אבני המילים למטה כדי להרכיב את המשפט ({item.wordTilesNikud.length} מילים נדרשות)...
+            </span>
           ) : (
             chosenTiles.map((tile, idx) => (
               <button
                 key={`${idx}-${tile}`}
                 type="button"
+                disabled={checkedStatus === 'correct'}
                 onClick={() => handleRemoveChosenAt(idx)}
                 className="nikud-text"
                 style={{
@@ -183,7 +211,7 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
           {allAvailableTiles.map((t) => {
             const usedCount = chosenTiles.filter((c) => c === t.text).length;
             const totalInPool = allAvailableTiles.filter((p) => p.text === t.text).length;
-            const disabled = usedCount >= totalInPool || checkedStatus !== 'idle';
+            const disabled = usedCount >= totalInPool || checkedStatus === 'correct';
             const isConnector = t.text === 'אֶת' || t.text === 'כִּי' || t.text === 'וְלָכֵן' || t.text === 'לַמְרוֹת שֶׁ';
             return (
               <button
@@ -209,33 +237,92 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
           })}
         </div>
 
-        {checkedStatus === 'idle' ? (
-          <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn-soft" onClick={() => setChosenTiles([])}>
-              <RotateCcw size={16} aria-hidden="true" />
-              נקה
-            </button>
-            <button type="button" className="btn-primary" disabled={chosenTiles.length === 0} onClick={handleCheck}>
-              בְּדֹק מִשְׁפָּט ✓
-            </button>
-          </div>
-        ) : (
-          <div className="anim-pop" style={{ padding: '1rem', borderRadius: 16, background: checkedStatus === 'correct' ? '#F0FDF4' : '#FEF2F2', border: `1.5px solid ${checkedStatus === 'correct' ? '#86EFAC' : '#FECACA'}`, display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, color: checkedStatus === 'correct' ? '#166534' : '#991B1B' }}>
-              {checkedStatus === 'correct' ? <CheckCircle2 size={20} /> : <XCircle size={20} />}
-              {checkedStatus === 'correct' ? 'מִשְׁפָּט יִשְׂרְאֵלִי מֻשְׁלָם!' : `כִּמְעַט! הַמִּשְׁפָּט הַתַּקִּין הוּא: "${item.targetSentenceNikud}"`}
+        {checkedStatus !== 'correct' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {retryBanner && (
+              <div
+                className="anim-pop"
+                style={{
+                  padding: '0.9rem',
+                  borderRadius: 16,
+                  background: '#FFFBEB',
+                  border: '2px solid #FDE68A',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.55rem',
+                }}
+              >
+                <HoopoeMascot mood="encouraging" size={52} message={retryBanner} />
+                <div style={{ fontSize: '0.86rem', color: '#92400E', fontWeight: 700 }}>
+                  💡 טיפ: בדוק שמספר המילים ({item.wordTilesNikud.length}) והסדר נשמעים לך טבעיים בעברית.
+                </div>
+                {attemptCount >= 2 && !showFirstWordHint && (
+                  <button
+                    type="button"
+                    className="btn-soft"
+                    onClick={() => setShowFirstWordHint(true)}
+                    style={{ alignSelf: 'flex-start', fontSize: '0.85rem', padding: '0.35rem 0.75rem' }}
+                  >
+                    <Lightbulb size={15} aria-hidden="true" />
+                    רמז קטן: המילה הראשונה
+                  </button>
+                )}
+                {showFirstWordHint && (
+                  <div className="nikud-text" style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0369A1' }}>
+                    ✨ המילה הראשונה במשפט: "{item.wordTilesNikud[0]}"
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-soft"
+                onClick={() => {
+                  setChosenTiles([]);
+                  if (checkedStatus === 'retry') setCheckedStatus('idle');
+                }}
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+                נקה
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={chosenTiles.length === 0}
+                onClick={handleCheck}
+              >
+                בְּדֹק מִשְׁפָּט ✓
+              </button>
             </div>
-            <HoopoeMascot
-              mood={checkedStatus === 'correct' ? 'happy' : 'encouraging'}
-              size={58}
-              message={item.explanationHe}
-            />
+          </div>
+        )}
+
+        {checkedStatus === 'correct' && (
+          <div
+            className="anim-pop"
+            style={{
+              padding: '1rem',
+              borderRadius: 16,
+              background: '#F0FDF4',
+              border: '2px solid #86EFAC',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.65rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, color: '#166534' }}>
+              <CheckCircle2 size={20} />
+              {getSuccessMessage(student.gender, !hadError)}
+            </div>
+            <HoopoeMascot mood="happy" size={58} message={item.explanationHe} />
             <div>
               <FrenchSupportPill
-                key={`sf-${item.id}`}
                 student={student}
                 frKey={item.id}
                 writtenFr={item.explanationFr}
+                isQuiz={isQuiz}
                 label="הסבר בצרפתית"
                 compact
               />

@@ -8,6 +8,7 @@ import {
   ULPAN_SURVIVAL_SPOKEN,
 } from '../../data/ulpanBank';
 import { playItemAudio, stopSpeech } from '../../services/speechEngine';
+import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
 
@@ -55,23 +56,39 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
   const [letterGroup, setLetterGroup] = useState<0 | 1 | 2 | 3 | 4>((initialFocusGroup as 1 | 2 | 3 | 4) || 0);
   const [abQuizMode, setAbQuizMode] = useState(false);
   const [abIdx, setAbIdx] = useState(0);
-  const [abPicked, setAbPicked] = useState<string | null>(null);
+  const [abSolved, setAbSolved] = useState(false);
+  const [abWrongIds, setAbWrongIds] = useState<string[]>([]);
+  const [abHadError, setAbHadError] = useState(false);
+  const [abAttempts, setAbAttempts] = useState(0);
+  const [abRetryMsg, setAbRetryMsg] = useState<string | null>(null);
   const [abScore, setAbScore] = useState(0);
 
   // Nikkud state
   const [nkIdx, setNkIdx] = useState(0);
-  const [nkPicked, setNkPicked] = useState<string | null>(null);
+  const [nkSolved, setNkSolved] = useState(false);
+  const [nkWrongIds, setNkWrongIds] = useState<string[]>([]);
+  const [nkHadError, setNkHadError] = useState(false);
+  const [nkAttempts, setNkAttempts] = useState(0);
+  const [nkRetryMsg, setNkRetryMsg] = useState<string | null>(null);
   const [nkScore, setNkScore] = useState(0);
 
   // Survival spoken state
   const [svQuizMode, setSvQuizMode] = useState(false);
   const [svIdx, setSvIdx] = useState(0);
-  const [svPicked, setSvPicked] = useState<string | null>(null);
+  const [svSolved, setSvSolved] = useState(false);
+  const [svWrongIds, setSvWrongIds] = useState<string[]>([]);
+  const [svHadError, setSvHadError] = useState(false);
+  const [svAttempts, setSvAttempts] = useState(0);
+  const [svRetryMsg, setSvRetryMsg] = useState<string | null>(null);
   const [svScore, setSvScore] = useState(0);
 
   // Meaning Bridge state
   const [mbIdx, setMbIdx] = useState(0);
-  const [mbPicked, setMbPicked] = useState<number | null>(null);
+  const [mbSolved, setMbSolved] = useState(false);
+  const [mbWrongIdx, setMbWrongIdx] = useState<number[]>([]);
+  const [mbHadError, setMbHadError] = useState(false);
+  const [mbAttempts, setMbAttempts] = useState(0);
+  const [mbRetryMsg, setMbRetryMsg] = useState<string | null>(null);
   const [mbScore, setMbScore] = useState(0);
 
   // Worksheet auto-generated game state
@@ -89,8 +106,13 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
   const [wsGameMode, setWsGameMode] = useState<'memory' | 'audio_quiz' | 'similar'>('memory');
   const [wsMemWordSel, setWsMemWordSel] = useState<string | null>(null);
   const [wsMemMatched, setWsMemMatched] = useState<string[]>([]);
+  const [wsMemFeedback, setWsMemFeedback] = useState<string | null>(null);
   const [wsQIdx, setWsQIdx] = useState(0);
-  const [wsQPicked, setWsQPicked] = useState<string | null>(null);
+  const [wsSolved, setWsSolved] = useState(false);
+  const [wsWrongIds, setWsWrongIds] = useState<string[]>([]);
+  const [wsHadError, setWsHadError] = useState(false);
+  const [wsAttempts, setWsAttempts] = useState(0);
+  const [wsRetryMsg, setWsRetryMsg] = useState<string | null>(null);
   const [wsQScore, setWsQScore] = useState(0);
 
   const myBonuses = useMemo(() => {
@@ -152,26 +174,67 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
     return shuffle([wsCurrentItem.wordNikud, ...sims]);
   }, [wsCurrentItem]);
 
+  const resetAbQuestion = () => {
+    setAbSolved(false);
+    setAbWrongIds([]);
+    setAbHadError(false);
+    setAbAttempts(0);
+    setAbRetryMsg(null);
+  };
+
+  const resetNkQuestion = () => {
+    setNkSolved(false);
+    setNkWrongIds([]);
+    setNkHadError(false);
+    setNkAttempts(0);
+    setNkRetryMsg(null);
+  };
+
+  const resetSvQuestion = () => {
+    setSvSolved(false);
+    setSvWrongIds([]);
+    setSvHadError(false);
+    setSvAttempts(0);
+    setSvRetryMsg(null);
+  };
+
+  const resetMbQuestion = () => {
+    setMbSolved(false);
+    setMbWrongIdx([]);
+    setMbHadError(false);
+    setMbAttempts(0);
+    setMbRetryMsg(null);
+  };
+
+  const resetWsQuestion = () => {
+    setWsSolved(false);
+    setWsWrongIds([]);
+    setWsHadError(false);
+    setWsAttempts(0);
+    setWsRetryMsg(null);
+  };
+
   const resetActivityStates = () => {
     stopSpeech();
     setAbQuizMode(false);
     setAbIdx(0);
-    setAbPicked(null);
+    resetAbQuestion();
     setAbScore(0);
     setNkIdx(0);
-    setNkPicked(null);
+    resetNkQuestion();
     setNkScore(0);
     setSvQuizMode(false);
     setSvIdx(0);
-    setSvPicked(null);
+    resetSvQuestion();
     setSvScore(0);
     setMbIdx(0);
-    setMbPicked(null);
+    resetMbQuestion();
     setMbScore(0);
     setWsMemWordSel(null);
     setWsMemMatched([]);
+    setWsMemFeedback(null);
     setWsQIdx(0);
-    setWsQPicked(null);
+    resetWsQuestion();
     setWsQScore(0);
   };
 
@@ -284,7 +347,12 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
             <button
               type="button"
               className={abQuizMode ? 'btn-soft' : 'btn-primary'}
-              onClick={() => { setAbQuizMode((m) => !m); setAbIdx(0); setAbPicked(null); setAbScore(0); }}
+              onClick={() => {
+                setAbQuizMode((m) => !m);
+                setAbIdx(0);
+                resetAbQuestion();
+                setAbScore(0);
+              }}
             >
               {abQuizMode ? 'חֲזֹר לְכַרְטִיסִיּוֹת הָאוֹתִיּוֹת' : '🎯 תְּפֹס אֶת הָאוֹת שֶׁשָּׁמַעְתָּ! (+28 🪙)'}
             </button>
@@ -334,7 +402,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                       <Volume2 size={13} /> שמע
                     </span>
                   </button>
-                  <FrenchSupportPill student={student} frKey={item.id} writtenFr={item.writtenFr} label="צרפתית" compact />
+                  <FrenchSupportPill student={student} frKey={item.id} writtenFr={item.writtenFr} label="צרפתית" requireTryFirst={false} compact />
                 </div>
               ))}
             </div>
@@ -351,23 +419,33 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.75rem' }}>
                 {abOptions.map((opt) => {
                   const isRight = opt.id === abTarget.id;
+                  const isWrongPicked = abWrongIds.includes(opt.id);
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      disabled={abPicked !== null}
+                      disabled={abSolved || isWrongPicked}
                       onClick={() => {
-                        setAbPicked(opt.id);
-                        if (isRight) setAbScore((s) => s + 1);
+                        if (isRight) {
+                          setAbSolved(true);
+                          setAbRetryMsg(null);
+                          if (!abHadError) setAbScore((s) => s + 1);
+                        } else {
+                          const nextAtt = abAttempts + 1;
+                          setAbWrongIds((prev) => [...prev, opt.id]);
+                          setAbHadError(true);
+                          setAbAttempts(nextAtt);
+                          setAbRetryMsg(getEncouragingRetryMessage(nextAtt, student.gender, 'choice'));
+                        }
                       }}
                       className="nikud-text"
                       style={{
                         padding: '1.2rem',
                         borderRadius: 18,
-                        border: `2.5px solid ${abPicked ? (isRight ? '#16A34A' : opt.id === abPicked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-subtle)'}`,
-                        background: abPicked ? (isRight ? '#DCFCE7' : opt.id === abPicked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                        border: `2.5px solid ${abSolved && isRight ? '#16A34A' : isWrongPicked ? '#DC2626' : 'var(--border-subtle)'}`,
+                        background: abSolved && isRight ? '#DCFCE7' : isWrongPicked ? '#FEE2E2' : '#FFFFFF',
                         color: '#1E293B',
-                        opacity: 1,
+                        opacity: isWrongPicked && !abSolved ? 0.65 : 1,
                         fontSize: '2.5rem',
                         fontWeight: 800,
                       }}
@@ -377,9 +455,17 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                   );
                 })}
               </div>
-              {abPicked && (
-                <div className="anim-pop" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+
+              {abRetryMsg && !abSolved && (
+                <div className="anim-pop" style={{ marginTop: '0.9rem', padding: '0.85rem', borderRadius: 16, background: '#FFFBEB', border: '2px solid #FDE68A' }}>
+                  <HoopoeMascot mood="encouraging" size={50} message={abRetryMsg} />
+                </div>
+              )}
+
+              {abSolved && (
+                <div className="anim-pop" style={{ marginTop: '1rem', padding: '0.9rem', borderRadius: 14, background: '#F0FDF4', border: '2px solid #86EFAC', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
                   <span>
+                    <strong style={{ color: '#166534' }}>{getSuccessMessage(student.gender, !abHadError)}</strong>{' '}
                     {abTarget.anchorEmoji} <strong>{abTarget.nameNikud}</strong> — {abTarget.anchorWordNikud}
                   </span>
                   <button
@@ -388,7 +474,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                     onClick={() => {
                       if (abIdx + 1 < abQuizSet.length) {
                         setAbIdx(abIdx + 1);
-                        setAbPicked(null);
+                        resetAbQuestion();
                       } else {
                         onCompleteActivity({
                           activityKind: 'alefbet',
@@ -425,29 +511,39 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
           </div>
 
           <div style={{ marginBottom: '0.85rem' }}>
-            <FrenchSupportPill key={`nkfr-${nkItem.id}`} student={student} frKey={nkItem.id} writtenFr={nkItem.writtenFr} label="הסבר התנועה בצרפתית" compact />
+            <FrenchSupportPill student={student} frKey={nkItem.id} writtenFr={nkItem.writtenFr} label="תרגום התנועה לצרפתית" compact />
           </div>
 
           <div className="options-grid">
             {nkOptions.map((syl) => {
               const isRight = syl === nkItem.targetSyllable;
+              const isWrongPicked = nkWrongIds.includes(syl);
               return (
                 <button
                   key={syl}
                   type="button"
-                  disabled={nkPicked !== null}
+                  disabled={nkSolved || isWrongPicked}
                   onClick={() => {
-                    setNkPicked(syl);
-                    if (isRight) setNkScore((s) => s + 1);
+                    if (isRight) {
+                      setNkSolved(true);
+                      setNkRetryMsg(null);
+                      if (!nkHadError) setNkScore((s) => s + 1);
+                    } else {
+                      const nextAtt = nkAttempts + 1;
+                      setNkWrongIds((prev) => [...prev, syl]);
+                      setNkHadError(true);
+                      setNkAttempts(nextAtt);
+                      setNkRetryMsg(getEncouragingRetryMessage(nextAtt, student.gender, 'choice'));
+                    }
                   }}
                   className="nikud-text"
                   style={{
                     padding: '1.1rem',
                     borderRadius: 18,
-                    border: `2.5px solid ${nkPicked ? (isRight ? '#16A34A' : syl === nkPicked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-subtle)'}`,
-                    background: nkPicked ? (isRight ? '#DCFCE7' : syl === nkPicked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                    border: `2.5px solid ${nkSolved && isRight ? '#16A34A' : isWrongPicked ? '#DC2626' : 'var(--border-subtle)'}`,
+                    background: nkSolved && isRight ? '#DCFCE7' : isWrongPicked ? '#FEE2E2' : '#FFFFFF',
                     color: '#1E293B',
-                    opacity: 1,
+                    opacity: isWrongPicked && !nkSolved ? 0.65 : 1,
                     fontSize: '2.35rem',
                     fontWeight: 800,
                   }}
@@ -458,15 +554,22 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
             })}
           </div>
 
-          {nkPicked && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+          {nkRetryMsg && !nkSolved && (
+            <div className="anim-pop" style={{ marginTop: '0.9rem', padding: '0.85rem', borderRadius: 16, background: '#FFFBEB', border: '2px solid #FDE68A' }}>
+              <HoopoeMascot mood="encouraging" size={50} message={nkRetryMsg} />
+            </div>
+          )}
+
+          {nkSolved && (
+            <div className="anim-pop" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginTop: '1rem', padding: '0.85rem 1rem', borderRadius: 14, background: '#DCFCE7', border: '2px solid #86EFAC' }}>
+              <span style={{ fontWeight: 800, color: '#166534' }}>{getSuccessMessage(student.gender, !nkHadError)}</span>
               <button
                 type="button"
                 className="btn-primary"
                 onClick={() => {
                   if (nkIdx + 1 < nikkudSet.length) {
                     setNkIdx(nkIdx + 1);
-                    setNkPicked(null);
+                    resetNkQuestion();
                   } else {
                     onCompleteActivity({
                       activityKind: 'nikkud',
@@ -496,7 +599,12 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
             <button
               type="button"
               className={svQuizMode ? 'btn-soft' : 'btn-primary'}
-              onClick={() => { setSvQuizMode((m) => !m); setSvIdx(0); setSvPicked(null); setSvScore(0); }}
+              onClick={() => {
+                setSvQuizMode((m) => !m);
+                setSvIdx(0);
+                resetSvQuestion();
+                setSvScore(0);
+              }}
             >
               {svQuizMode ? 'חֲזֹר לַכַּרְטִיסִיּוֹת' : '🎮 חִידוֹן תְּמוּנוֹת מֵהַשְּׁמִיעָה (+28 🪙)'}
             </button>
@@ -511,7 +619,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                   <button type="button" className="btn-gold" style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem' }} onClick={() => void playItemAudio(sv.id, student.audioPrefs, sv.speechHe)}>
                     <Volume2 size={15} /> שמע בעברית
                   </button>
-                  <FrenchSupportPill student={student} frKey={sv.id} writtenFr={sv.writtenFr} label="בצרפתית" compact />
+                  <FrenchSupportPill student={student} frKey={sv.id} writtenFr={sv.writtenFr} label="בצרפתית" requireTryFirst={false} compact />
                 </div>
               ))}
             </div>
@@ -526,22 +634,32 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.8rem' }}>
                 {svOptions.map((opt) => {
                   const isRight = opt.id === svTarget.id;
+                  const isWrongPicked = svWrongIds.includes(opt.id);
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      disabled={svPicked !== null}
+                      disabled={svSolved || isWrongPicked}
                       onClick={() => {
-                        setSvPicked(opt.id);
-                        if (isRight) setSvScore((s) => s + 1);
+                        if (isRight) {
+                          setSvSolved(true);
+                          setSvRetryMsg(null);
+                          if (!svHadError) setSvScore((s) => s + 1);
+                        } else {
+                          const nextAtt = svAttempts + 1;
+                          setSvWrongIds((prev) => [...prev, opt.id]);
+                          setSvHadError(true);
+                          setSvAttempts(nextAtt);
+                          setSvRetryMsg(getEncouragingRetryMessage(nextAtt, student.gender, 'choice'));
+                        }
                       }}
                       style={{
                         padding: '1.25rem',
                         borderRadius: 18,
-                        border: `2.5px solid ${svPicked ? (isRight ? '#16A34A' : opt.id === svPicked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-subtle)'}`,
-                        background: svPicked ? (isRight ? '#DCFCE7' : opt.id === svPicked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                        border: `2.5px solid ${svSolved && isRight ? '#16A34A' : isWrongPicked ? '#DC2626' : 'var(--border-subtle)'}`,
+                        background: svSolved && isRight ? '#DCFCE7' : isWrongPicked ? '#FEE2E2' : '#FFFFFF',
                         color: '#1E293B',
-                        opacity: 1,
+                        opacity: isWrongPicked && !svSolved ? 0.65 : 1,
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
@@ -549,20 +667,28 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                       }}
                     >
                       <span style={{ fontSize: '3rem' }}>{opt.emoji}</span>
-                      {svPicked && <span className="nikud-text" style={{ fontWeight: 700 }}>{opt.hebrewNikud}</span>}
+                      {(svSolved || isWrongPicked) && <span className="nikud-text" style={{ fontWeight: 700 }}>{opt.hebrewNikud}</span>}
                     </button>
                   );
                 })}
               </div>
-              {svPicked && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+
+              {svRetryMsg && !svSolved && (
+                <div className="anim-pop" style={{ marginTop: '0.9rem', padding: '0.85rem', borderRadius: 16, background: '#FFFBEB', border: '2px solid #FDE68A' }}>
+                  <HoopoeMascot mood="encouraging" size={50} message={svRetryMsg} />
+                </div>
+              )}
+
+              {svSolved && (
+                <div className="anim-pop" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginTop: '1rem', padding: '0.85rem 1rem', borderRadius: 14, background: '#DCFCE7', border: '2px solid #86EFAC' }}>
+                  <span style={{ fontWeight: 800, color: '#166534' }}>{getSuccessMessage(student.gender, !svHadError)}</span>
                   <button
                     type="button"
                     className="btn-primary"
                     onClick={() => {
                       if (svIdx + 1 < svQuizSet.length) {
                         setSvIdx(svIdx + 1);
-                        setSvPicked(null);
+                        resetSvQuestion();
                       } else {
                         onCompleteActivity({
                           activityKind: 'survival',
@@ -600,28 +726,38 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
           </div>
 
           <div style={{ marginBottom: '0.9rem' }}>
-            <FrenchSupportPill key={`mb-${mbItem.id}`} student={student} frKey={mbItem.id} writtenFr={mbItem.writtenFr} label="משמעות בצרפתית" compact />
+            <FrenchSupportPill student={student} frKey={mbItem.id} writtenFr={mbItem.writtenFr} label="תרגום המשימה לצרפתית" compact />
           </div>
 
           <div className="options-grid">
             {mbItem.options.map((opt, idx) => {
               const isRight = idx === mbItem.correctIndex;
+              const isWrongPicked = mbWrongIdx.includes(idx);
               return (
                 <button
                   key={opt.labelHe}
                   type="button"
-                  disabled={mbPicked !== null}
+                  disabled={mbSolved || isWrongPicked}
                   onClick={() => {
-                    setMbPicked(idx);
-                    if (isRight) setMbScore((s) => s + 1);
+                    if (isRight) {
+                      setMbSolved(true);
+                      setMbRetryMsg(null);
+                      if (!mbHadError) setMbScore((s) => s + 1);
+                    } else {
+                      const nextAtt = mbAttempts + 1;
+                      setMbWrongIdx((prev) => [...prev, idx]);
+                      setMbHadError(true);
+                      setMbAttempts(nextAtt);
+                      setMbRetryMsg(getEncouragingRetryMessage(nextAtt, student.gender, 'choice'));
+                    }
                   }}
                   style={{
                     padding: '1rem',
                     borderRadius: 16,
-                    border: `2.5px solid ${mbPicked !== null ? (isRight ? '#16A34A' : idx === mbPicked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-subtle)'}`,
-                    background: mbPicked !== null ? (isRight ? '#DCFCE7' : idx === mbPicked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                    border: `2.5px solid ${mbSolved && isRight ? '#16A34A' : isWrongPicked ? '#DC2626' : 'var(--border-subtle)'}`,
+                    background: mbSolved && isRight ? '#DCFCE7' : isWrongPicked ? '#FEE2E2' : '#FFFFFF',
                     color: '#1E293B',
-                    opacity: 1,
+                    opacity: isWrongPicked && !mbSolved ? 0.65 : 1,
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.75rem',
@@ -632,22 +768,29 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                 >
                   <span style={{ fontSize: '2rem' }}>{opt.emoji}</span>
                   <span className="nikud-text">{opt.labelHe}</span>
-                  {mbPicked !== null && isRight && <CheckCircle2 size={20} color="#16A34A" style={{ marginRight: 'auto' }} />}
-                  {mbPicked !== null && idx === mbPicked && !isRight && <XCircle size={20} color="#DC2626" style={{ marginRight: 'auto' }} />}
+                  {mbSolved && isRight && <CheckCircle2 size={20} color="#16A34A" style={{ marginRight: 'auto' }} />}
+                  {isWrongPicked && !isRight && <XCircle size={20} color="#DC2626" style={{ marginRight: 'auto' }} />}
                 </button>
               );
             })}
           </div>
 
-          {mbPicked !== null && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+          {mbRetryMsg && !mbSolved && (
+            <div className="anim-pop" style={{ marginTop: '0.9rem', padding: '0.85rem', borderRadius: 16, background: '#FFFBEB', border: '2px solid #FDE68A' }}>
+              <HoopoeMascot mood="encouraging" size={50} message={mbRetryMsg} />
+            </div>
+          )}
+
+          {mbSolved && (
+            <div className="anim-pop" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginTop: '1rem', padding: '0.85rem 1rem', borderRadius: 14, background: '#DCFCE7', border: '2px solid #86EFAC' }}>
+              <span style={{ fontWeight: 800, color: '#166534' }}>{getSuccessMessage(student.gender, !mbHadError)}</span>
               <button
                 type="button"
                 className="btn-gold"
                 onClick={() => {
                   if (mbIdx + 1 < mbSet.length) {
                     setMbIdx(mbIdx + 1);
-                    setMbPicked(null);
+                    resetMbQuestion();
                   } else {
                     onCompleteActivity({
                       activityKind: 'meaning_bridge',
@@ -720,8 +863,9 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                       setWsGameMode(gm.id);
                       setWsMemWordSel(null);
                       setWsMemMatched([]);
+                      setWsMemFeedback(null);
                       setWsQIdx(0);
-                      setWsQPicked(null);
+                      resetWsQuestion();
                       setWsQScore(0);
                     }}
                     style={{ fontSize: '0.88rem', padding: '0.45rem 0.85rem' }}
@@ -737,6 +881,11 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                   <p style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', color: 'var(--text-muted)' }}>
                     לחץ על מילה מהדף (בימין) ואז על הפירוש והתמונה המתאימים לה (בשמאל): ({wsMemMatched.length}/{wsItems.length})
                   </p>
+                  {wsMemFeedback && (
+                    <div className="anim-pop" style={{ marginBottom: '0.75rem', padding: '0.65rem 0.85rem', borderRadius: 12, background: '#FFFBEB', border: '1.5px solid #FDE68A', fontWeight: 700, color: '#92400E' }}>
+                      {wsMemFeedback}
+                    </div>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.85rem' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       {wsItems.map((it) => {
@@ -749,6 +898,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                             disabled={isMatched}
                             onClick={() => {
                               setWsMemWordSel(it.id);
+                              setWsMemFeedback(null);
                               void playItemAudio('', student.audioPrefs, it.wordNikud);
                             }}
                             className="btn-soft nikud-text"
@@ -777,12 +927,17 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                             type="button"
                             disabled={isMatched}
                             onClick={() => {
-                              if (!wsMemWordSel) return;
+                              if (!wsMemWordSel) {
+                                setWsMemFeedback('קודם בחר מילה בעברית מצד ימין, ואז לחץ על הפירוש התואם!');
+                                return;
+                              }
                               if (wsMemWordSel === it.id) {
                                 setWsMemMatched((prev) => [...prev, it.id]);
                                 setWsMemWordSel(null);
+                                setWsMemFeedback(null);
                               } else {
                                 setWsMemWordSel(null);
+                                setWsMemFeedback(getEncouragingRetryMessage(1, student.gender, 'choice'));
                               }
                             }}
                             className="btn-soft"
@@ -847,8 +1002,9 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                     {wsCurrentItem.meaningFr && (
                       <FrenchSupportPill
                         student={student}
+                        frKey={`ws-${wsCurrentItem.id}`}
                         writtenFr={wsCurrentItem.meaningFr}
-                        label="רמז בצרפתית"
+                        label="תרגום המילה לצרפתית"
                         compact
                       />
                     )}
@@ -857,21 +1013,31 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                   <div className="options-grid">
                     {wsAudioOptions.map((opt) => {
                       const right = opt.id === wsCurrentItem.id;
-                      const picked = wsQPicked === opt.id;
+                      const isWrongPicked = wsWrongIds.includes(opt.id);
                       return (
                         <button
                           key={opt.id}
                           type="button"
-                          disabled={wsQPicked !== null}
+                          disabled={wsSolved || isWrongPicked}
                           onClick={() => {
-                            setWsQPicked(opt.id);
-                            if (right) setWsQScore((s) => s + 1);
+                            if (right) {
+                              setWsSolved(true);
+                              setWsRetryMsg(null);
+                              if (!wsHadError) setWsQScore((s) => s + 1);
+                            } else {
+                              const nextAtt = wsAttempts + 1;
+                              setWsWrongIds((prev) => [...prev, opt.id]);
+                              setWsHadError(true);
+                              setWsAttempts(nextAtt);
+                              setWsRetryMsg(getEncouragingRetryMessage(nextAtt, student.gender, 'choice'));
+                            }
                           }}
                           className="btn-soft nikud-word-big"
                           style={{
-                            borderColor: wsQPicked !== null ? (right ? '#16A34A' : picked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-strong)',
-                            background: wsQPicked !== null ? (right ? '#DCFCE7' : picked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                            borderColor: wsSolved && right ? '#16A34A' : isWrongPicked ? '#DC2626' : 'var(--border-strong)',
+                            background: wsSolved && right ? '#DCFCE7' : isWrongPicked ? '#FEE2E2' : '#FFFFFF',
                             color: '#1E293B',
+                            opacity: isWrongPicked && !wsSolved ? 0.65 : 1,
                           }}
                         >
                           {opt.wordNikud}
@@ -880,15 +1046,22 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                     })}
                   </div>
 
-                  {wsQPicked !== null && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.9rem' }}>
+                  {wsRetryMsg && !wsSolved && (
+                    <div className="anim-pop" style={{ marginTop: '0.9rem', padding: '0.85rem', borderRadius: 16, background: '#FFFBEB', border: '2px solid #FDE68A' }}>
+                      <HoopoeMascot mood="encouraging" size={50} message={wsRetryMsg} />
+                    </div>
+                  )}
+
+                  {wsSolved && (
+                    <div className="anim-pop" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginTop: '0.9rem', padding: '0.85rem 1rem', borderRadius: 14, background: '#DCFCE7', border: '2px solid #86EFAC' }}>
+                      <span style={{ fontWeight: 800, color: '#166534' }}>{getSuccessMessage(student.gender, !wsHadError)}</span>
                       <button
                         type="button"
                         className="btn-gold"
                         onClick={() => {
                           if (wsQIdx + 1 < wsQuizItems.length) {
                             setWsQIdx(wsQIdx + 1);
-                            setWsQPicked(null);
+                            resetWsQuestion();
                           } else {
                             onCompleteActivity({
                               activityKind: 'meaning_bridge',
@@ -936,21 +1109,31 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                   <div className="options-grid">
                     {wsSimilarOptions.map((optWord) => {
                       const right = optWord === wsCurrentItem.wordNikud;
-                      const picked = wsQPicked === optWord;
+                      const isWrongPicked = wsWrongIds.includes(optWord);
                       return (
                         <button
                           key={optWord}
                           type="button"
-                          disabled={wsQPicked !== null}
+                          disabled={wsSolved || isWrongPicked}
                           onClick={() => {
-                            setWsQPicked(optWord);
-                            if (right) setWsQScore((s) => s + 1);
+                            if (right) {
+                              setWsSolved(true);
+                              setWsRetryMsg(null);
+                              if (!wsHadError) setWsQScore((s) => s + 1);
+                            } else {
+                              const nextAtt = wsAttempts + 1;
+                              setWsWrongIds((prev) => [...prev, optWord]);
+                              setWsHadError(true);
+                              setWsAttempts(nextAtt);
+                              setWsRetryMsg(getEncouragingRetryMessage(nextAtt, student.gender, 'choice'));
+                            }
                           }}
                           className="btn-soft nikud-word-big"
                           style={{
-                            borderColor: wsQPicked !== null ? (right ? '#16A34A' : picked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-strong)',
-                            background: wsQPicked !== null ? (right ? '#DCFCE7' : picked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                            borderColor: wsSolved && right ? '#16A34A' : isWrongPicked ? '#DC2626' : 'var(--border-strong)',
+                            background: wsSolved && right ? '#DCFCE7' : isWrongPicked ? '#FEE2E2' : '#FFFFFF',
                             color: '#1E293B',
+                            opacity: isWrongPicked && !wsSolved ? 0.65 : 1,
                           }}
                         >
                           {optWord}
@@ -959,15 +1142,22 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                     })}
                   </div>
 
-                  {wsQPicked !== null && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.9rem' }}>
+                  {wsRetryMsg && !wsSolved && (
+                    <div className="anim-pop" style={{ marginTop: '0.9rem', padding: '0.85rem', borderRadius: 16, background: '#FFFBEB', border: '2px solid #FDE68A' }}>
+                      <HoopoeMascot mood="encouraging" size={50} message={wsRetryMsg} />
+                    </div>
+                  )}
+
+                  {wsSolved && (
+                    <div className="anim-pop" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginTop: '0.9rem', padding: '0.85rem 1rem', borderRadius: 14, background: '#DCFCE7', border: '2px solid #86EFAC' }}>
+                      <span style={{ fontWeight: 800, color: '#166534' }}>{getSuccessMessage(student.gender, !wsHadError)}</span>
                       <button
                         type="button"
                         className="btn-gold"
                         onClick={() => {
                           if (wsQIdx + 1 < wsQuizItems.length) {
                             setWsQIdx(wsQIdx + 1);
-                            setWsQPicked(null);
+                            resetWsQuestion();
                           } else {
                             onCompleteActivity({
                               activityKind: 'meaning_bridge',

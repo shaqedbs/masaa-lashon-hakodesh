@@ -8,6 +8,7 @@ import {
   Sparkles,
   Star,
   Volume2,
+  XCircle,
 } from 'lucide-react';
 import type {
   RashiHeroId,
@@ -22,6 +23,8 @@ import {
   type RashiEpisode,
 } from '../data/rashiSagaBank';
 import { playItemAudio, resolvePublicUrl, stopSpeech } from '../services/speechEngine';
+import { getEncouragingRetryMessage, getSuccessMessage } from '../utils/retryFeedback';
+import { HoopoeMascot } from './HoopoeMascot';
 import { RashiSceneStage } from './RashiSceneStage';
 import { FrenchSupportPill } from './FrenchSupportPill';
 
@@ -60,7 +63,11 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
   const [panelIdx, setPanelIdx] = useState(0);
   const [stagePhase, setStagePhase] = useState<'comic' | 'challenge' | 'reward'>('comic');
   const [challengeIdx, setChallengeIdx] = useState(0);
-  const [pickedOption, setPickedOption] = useState<number | null>(null);
+  const [challengeSolved, setChallengeSolved] = useState(false);
+  const [wrongOptions, setWrongOptions] = useState<number[]>([]);
+  const [challengeHadError, setChallengeHadError] = useState(false);
+  const [challengeAttempts, setChallengeAttempts] = useState(0);
+  const [challengeRetryMsg, setChallengeRetryMsg] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -92,13 +99,21 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
     return student.totalEffortPoints >= ep.requiredTotalEffortPoints;
   };
 
+  const resetChallengeState = () => {
+    setChallengeSolved(false);
+    setWrongOptions([]);
+    setChallengeHadError(false);
+    setChallengeAttempts(0);
+    setChallengeRetryMsg(null);
+  };
+
   const startEpisode = (ep: RashiEpisode) => {
     stopSpeech();
     setActiveEpisode(ep);
     setPanelIdx(0);
     setStagePhase('comic');
     setChallengeIdx(0);
-    setPickedOption(null);
+    resetChallengeState();
     setCorrectCount(0);
   };
 
@@ -233,7 +248,7 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                     stopSpeech();
                     setStagePhase('challenge');
                     setChallengeIdx(0);
-                    setPickedOption(null);
+                    resetChallengeState();
                   }}
                 >
                   <Sparkles size={17} aria-hidden="true" />
@@ -261,37 +276,56 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
           </div>
 
           <section className="game-card">
-            <h2 className="nikud-text" style={{ fontSize: '1.35rem', color: 'var(--teal-dark)', marginBottom: '0.9rem' }}>
+            <h2 className="nikud-text" style={{ fontSize: '1.35rem', color: 'var(--teal-dark)', marginBottom: '0.6rem' }}>
               {ch.questionNikud}
             </h2>
 
+            <div style={{ marginBottom: '0.9rem' }}>
+              <FrenchSupportPill
+                student={student}
+                frKey={`${activeEpisode.id}_c${challengeIdx}`}
+                writtenFr={ch.explanationFr}
+                label="תרגום ועזרה בצרפתית"
+                compact
+              />
+            </div>
+
             <div className="options-grid" style={{ marginBottom: '1rem' }}>
               {ch.options.map((opt, idx) => {
-                const isPicked = pickedOption === idx;
+                const isWrongPicked = wrongOptions.includes(idx);
                 const isCorrect = idx === ch.correctIndex;
                 let bg = '#FFFFFF';
                 let border = 'var(--border-strong)';
                 let color = '#1E293B';
-                if (pickedOption !== null) {
-                  if (isCorrect) {
-                    bg = '#DCFCE7';
-                    border = '#16A34A';
-                    color = '#14532D';
-                  } else if (isPicked) {
-                    bg = '#FEE2E2';
-                    border = '#DC2626';
-                    color = '#991B1B';
-                  }
+                if (challengeSolved && isCorrect) {
+                  bg = '#DCFCE7';
+                  border = '#16A34A';
+                  color = '#14532D';
+                } else if (isWrongPicked) {
+                  bg = '#FEE2E2';
+                  border = '#DC2626';
+                  color = '#991B1B';
                 }
                 return (
                   <button
                     key={opt}
                     type="button"
-                    disabled={pickedOption !== null}
+                    disabled={challengeSolved || isWrongPicked}
                     onClick={() => {
-                      setPickedOption(idx);
-                      if (idx === ch.correctIndex) {
-                        setCorrectCount((c) => c + 1);
+                      if (isCorrect) {
+                        setChallengeSolved(true);
+                        setChallengeRetryMsg(null);
+                        if (!challengeHadError) {
+                          setCorrectCount((c) => c + 1);
+                        }
+                      } else {
+                        const nextAtt = challengeAttempts + 1;
+                        setWrongOptions((prev) => [...prev, idx]);
+                        setChallengeHadError(true);
+                        setChallengeAttempts(nextAtt);
+                        setChallengeRetryMsg(
+                          getEncouragingRetryMessage(nextAtt, student.gender, 'choice')
+                        );
                       }
                     }}
                     className="btn-soft nikud-text"
@@ -299,51 +333,66 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                       background: bg,
                       borderColor: border,
                       color,
-                      opacity: 1,
+                      opacity: isWrongPicked && !challengeSolved ? 0.68 : 1,
                       padding: '0.9rem 1rem',
                       fontSize: '1.12rem',
                       justifyContent: 'space-between',
                     }}
                   >
                     <span>{opt}</span>
-                    {pickedOption !== null && isCorrect && <CheckCircle2 size={18} color="#16A34A" />}
+                    {challengeSolved && isCorrect && <CheckCircle2 size={18} color="#16A34A" />}
+                    {isWrongPicked && !isCorrect && <XCircle size={18} color="#DC2626" />}
                   </button>
                 );
               })}
             </div>
 
-            {pickedOption !== null && (
+            {challengeRetryMsg && !challengeSolved && (
               <div
                 className="anim-pop"
                 style={{
-                  background: '#FAF8F2',
-                  border: '2px solid var(--border-subtle)',
+                  background: '#FFFBEB',
+                  border: '2px solid #FDE68A',
                   borderRadius: 16,
                   padding: '0.9rem',
-                  marginBottom: '1rem',
+                  marginBottom: '0.9rem',
                 }}
               >
-                <p style={{ margin: '0 0 0.45rem', fontWeight: 700, color: '#0F172A' }}>
-                  {pickedOption === ch.correctIndex ? '🌟 כָּל הַכָּבוֹד!' : '💡 כדאי לזכור:'} {ch.explanationHe}
-                </p>
-                <FrenchSupportPill
-                  student={student}
-                  frKey={`${activeEpisode.id}_c${challengeIdx}`}
-                  writtenFr={ch.explanationFr}
-                  label="הסבר בצרפתית"
-                  compact
-                />
+                <HoopoeMascot mood="encouraging" size={52} message={challengeRetryMsg} />
               </div>
             )}
 
-            {pickedOption !== null && (
+            {challengeSolved && (
+              <div
+                className="anim-pop"
+                style={{
+                  background: '#F0FDF4',
+                  border: '2px solid #86EFAC',
+                  borderRadius: 16,
+                  padding: '0.95rem',
+                  marginBottom: '1rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.5rem',
+                }}
+              >
+                <div style={{ fontWeight: 800, color: '#166534' }}>
+                  {getSuccessMessage(student.gender, !challengeHadError)}
+                </div>
+                <p style={{ margin: 0, fontWeight: 700, color: '#0F172A' }}>
+                  {ch.explanationHe}
+                </p>
+              </div>
+            )}
+
+            {challengeSolved && (
               <button
                 type="button"
                 className="btn-gold"
                 onClick={() => {
                   if (challengeIdx + 1 < activeEpisode.challenges.length) {
                     setChallengeIdx((c) => c + 1);
-                    setPickedOption(null);
+                    resetChallengeState();
                   } else {
                     setStagePhase('reward');
                   }

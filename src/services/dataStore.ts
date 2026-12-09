@@ -606,7 +606,7 @@ function buildSeedDatabase(): AppDatabase {
       {
         id: teacherId,
         schoolId,
-        name: 'המורה שקד (כיתות ב׳ ו-ד׳)',
+        name: 'מורה הכיתה (כיתות ב׳ ו-ד׳)',
         email: 'teacher@tatmad.school',
         role: 'teacher',
         classIds: ['class-b1', 'class-d1'],
@@ -649,6 +649,7 @@ function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
       return {
         ...s,
         pinPlain: s.pinPlain ?? seedMatch?.pinPlain,
+        studyRoomItems: s.studyRoomItems || [],
         avatar: {
           ...DEFAULT_BOYS_AVATAR,
           ...s.avatar,
@@ -827,6 +828,7 @@ export function registerStudent(
       baseAvatarId: params.baseAvatarId || 'base-1',
     },
     ownedItemIds: ['av-base-1', 'room-jerusalem'],
+    studyRoomItems: [],
     powerUps: { freezeTimer: 1, nikudLens: 1 },
     effortCoins: 40,
     totalEffortPoints: 40,
@@ -1022,12 +1024,18 @@ export function recordPracticeResult(
   const todayIso = toIsoDate(today);
   const isFirstToday = target.lastPracticeDate !== todayIso;
 
-  const { coins, breakdownHe } = calculateFairEffortCoins({
+  const { coins: baseCoins, breakdownHe: baseBreakdownHe } = calculateFairEffortCoins({
     baseCompleted: true,
     accuracyPercent: params.accuracyPercent,
     isFirstToday,
     isMistakeFix: params.isMistakeFix,
   });
+
+  const hasUpgradedCompanion = Boolean(target.avatar.companion && target.avatar.companion !== 'hoopoe');
+  const coins = baseCoins + (hasUpgradedCompanion ? 2 : 0);
+  const breakdownHe = hasUpgradedCompanion
+    ? `${baseBreakdownHe} + 2 🪙 בונוס שותף למידה`
+    : baseBreakdownHe;
 
   let nextStreak = target.streakDays;
   if (isFirstToday) {

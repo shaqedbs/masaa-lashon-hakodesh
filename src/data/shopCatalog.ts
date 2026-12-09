@@ -4,19 +4,20 @@ export interface ShopItem {
   id: string;
   slot:
     | 'baseAvatar'
+    | 'room'
+    | 'companion'
+    | 'studyRoom'
+    | 'powerup'
     | 'hat'
     | 'sunglasses'
     | 'scarf'
-    | 'room'
-    | 'powerup'
     | 'kippah'
     | 'hair'
     | 'peyot'
     | 'shirt'
     | 'tzitzit'
     | 'glasses'
-    | 'accessory'
-    | 'companion';
+    | 'accessory';
   value: string;
   title: string;
   subtitle: string;
@@ -24,10 +25,16 @@ export interface ShopItem {
   genderTarget: 'boys' | 'girls' | 'both';
   previewImg?: string;
   badge?: string;
+  iconEmoji?: string;
+  learningFactHe?: string;
+  learningPerkHe?: string;
+  accentColor?: string;
 }
 
 export const SHOP_ITEMS: ShopItem[] = [
-  // --- בחירת מראה בסיסי מאויר (חינם מראש לבחירת הילד!) ---
+  // =========================================================================
+  // 1. בחירת דמות בסיסית נקייה ומאוירת (חינם לבחירה חופשית)
+  // =========================================================================
   {
     id: 'av-base-1',
     slot: 'baseAvatar',
@@ -89,164 +96,212 @@ export const SHOP_ITEMS: ShopItem[] = [
     previewImg: '/images/avatars/base-6.webp',
   },
 
-  // --- כובעים אמיתיים המתלבשים על הדמות (מטבעות מאמץ מדורגים) ---
+  // =========================================================================
+  // 2. אוצרות "ספריית הגיבור שלי" — קישוטי חדר לימוד עם פניני לשון מושמעות!
+  // =========================================================================
   {
-    id: 'wear-hat-none',
-    slot: 'hat',
-    value: 'none',
-    title: 'בלי כובע (עם הכיפה)',
-    subtitle: 'הכיפה גלויה בבירור',
-    cost: 0,
+    id: 'sr-chumash-shelf',
+    slot: 'studyRoom',
+    value: 'chumash-shelf',
+    title: 'מדף חומשים מהודר',
+    subtitle: 'מעשיר את שולחן הלימוד בפינת שמות ודברים',
+    cost: 120,
     genderTarget: 'both',
+    iconEmoji: '📚',
+    badge: 'תורה',
+    accentColor: '#92400E',
+    learningFactHe:
+      'פְּנִינַת לָשׁוֹן: הַמִּלָּה "חֹמֶשׁ" בָּאָה מֵהַמִּסְפָּר חָמֵשׁ — חֲמִשָּׁה חֻמְשֵׁי תּוֹרָה! בְּכִתָּה ב׳ לוֹמְדִים שְׁמוֹת וּבְכִתָּה ד׳ לוֹמְדִים דְּבָרִים.',
   },
   {
-    id: 'wear-hat-tembel',
-    slot: 'hat',
-    value: 'hat-tembel',
-    title: 'כובע טמבל ישראלי (כחול-לבן)',
-    subtitle: 'סמל הטיולים והשדה של ארץ ישראל',
-    cost: 240,
+    id: 'sr-menorah',
+    slot: 'studyRoom',
+    value: 'menorah',
+    title: 'מנורת כסף ירושלמית',
+    subtitle: 'מנורת שבעת הקנים המאירה את ספריית הגיבור',
+    cost: 150,
     genderTarget: 'both',
-    previewImg: '/images/wearables/hat-tembel.png',
-    badge: 'ישראלי',
+    iconEmoji: '🕎',
+    badge: 'ירושלים',
+    accentColor: '#B45309',
+    learningFactHe:
+      'פְּנִינַת לָשׁוֹן: שִׂים לֵב לַהֶבְדֵּל בֵּין הַמְּנוֹרָה שֶׁל בֵּית הַמִּקְדָּשׁ עִם שִׁבְעָה קָנִים, לְבֵין הַחֲנֻכִּיָּה עִם שְׁמוֹנָה קָנִים וְשַׁמָּשׁ!',
   },
   {
-    id: 'wear-hat-explorer',
-    slot: 'hat',
-    value: 'hat-explorer',
-    title: 'כובע חוקר ספארי',
-    subtitle: 'לחוקרים צעירים בגליל ובהרי יהודה',
-    cost: 280,
+    id: 'sr-telescope',
+    slot: 'studyRoom',
+    value: 'telescope',
+    title: 'טלסקופ תצפית לגליל',
+    subtitle: 'מזמין ציפורים נודדות לעבור בחלון החדר',
+    cost: 170,
     genderTarget: 'both',
-    previewImg: '/images/wearables/hat-explorer.png',
-    badge: 'הרפתקה',
+    iconEmoji: '🔭',
+    badge: 'טבע ומדע',
+    accentColor: '#0369A1',
+    learningFactHe:
+      'פְּנִינַת לָשׁוֹן: הַמִּלָּה "נְדִידָה" שַׁיֶּכֶת לַשֹּׁרֶשׁ נ.ד.ד — כְּשֶׁהָעֲגוּרִים וְהַחֲסִידוֹת נוֹדְדִים מֵאֵירוֹפָּה וְעוֹבְרִים מֵעַל אֲגַם הַחוּלָה.',
   },
   {
-    id: 'wear-hat-winter',
-    slot: 'hat',
-    value: 'hat-winter',
-    title: 'כובע צמר חורפי עם פונפון',
-    subtitle: 'מחמם וכיפי לימי החורף הגשומים',
-    cost: 320,
-    genderTarget: 'both',
-    previewImg: '/images/wearables/hat-winter.png',
-    badge: 'חורף',
-  },
-
-  // --- משקפי שמש המתלבשים ישירות על העיניים ---
-  {
-    id: 'wear-shades-none',
-    slot: 'sunglasses',
-    value: 'none',
-    title: 'ללא משקפי שמש',
-    subtitle: 'מראה נקי ויומיומי',
-    cost: 0,
-    genderTarget: 'both',
-  },
-  {
-    id: 'wear-shades-round',
-    slot: 'sunglasses',
-    value: 'shades-round',
-    title: 'משקפי שמש עגולים (זהב ודבש)',
-    subtitle: 'סטייל רטרו מרשים ומאוזן',
-    cost: 200,
-    genderTarget: 'both',
-    previewImg: '/images/wearables/shades-round.png',
-  },
-  {
-    id: 'wear-shades-aviator',
-    slot: 'sunglasses',
-    value: 'shades-aviator',
-    title: 'משקפי שמש טייסים קלאסיים',
-    subtitle: 'מסגרת זהב ועדשות טורקיז כהות',
-    cost: 220,
-    genderTarget: 'both',
-    previewImg: '/images/wearables/shades-aviator.png',
-    badge: 'פופולרי',
-  },
-  {
-    id: 'wear-shades-sport',
-    slot: 'sunglasses',
-    value: 'shades-sport',
-    title: 'משקפי ספורט כחולים זוהרים',
-    subtitle: 'מראה אנרגטי לטיולים ולשטח',
-    cost: 260,
-    genderTarget: 'both',
-    previewImg: '/images/wearables/shades-sport.png',
-  },
-
-  // --- צעיפים סרוגים המתלבשים סביב הצוואר ---
-  {
-    id: 'wear-scarf-none',
-    slot: 'scarf',
-    value: 'none',
-    title: 'ללא צעיף',
-    subtitle: 'צווארון פתוח לקיץ',
-    cost: 0,
-    genderTarget: 'both',
-  },
-  {
-    id: 'wear-scarf-blue',
-    slot: 'scarf',
-    value: 'scarf-blue',
-    title: 'צעיף צמר כחול-לבן סרוג',
-    subtitle: 'צעיף חורפי חמים בצבעי הדגל',
+    id: 'sr-shkediya',
+    slot: 'studyRoom',
+    value: 'shkediya',
+    title: 'עציץ שקדייה פורחת',
+    subtitle: 'ענף שקדייה חגיגי בפרחי ורוד ולבן',
     cost: 180,
     genderTarget: 'both',
-    previewImg: '/images/wearables/scarf-blue.png',
+    iconEmoji: '🌸',
+    badge: 'אביב וארץ',
+    accentColor: '#BE185D',
+    learningFactHe:
+      'פְּנִינַת לָשׁוֹן: מַדּוּעַ נִקְרֵאת הַשְּׁקֵדִיָּה כָּךְ? מִשֹּׁרֶשׁ ש.ק.ד — כִּי הִיא שׁוֹקֶדֶת לִפְרֹחַ רִאשׁוֹנָה בְּאֶרֶץ יִשְׂרָאֵל לִפְנֵי שְׁאָר הָעֵצִים!',
   },
   {
-    id: 'wear-scarf-gold',
-    slot: 'scarf',
-    value: 'scarf-gold',
-    title: 'צעיף בורדו וזהב חגיגי',
-    subtitle: 'צעיף סרוג עשיר לשבת חורף',
-    cost: 220,
+    id: 'sr-birdhouse',
+    slot: 'studyRoom',
+    value: 'birdhouse',
+    title: 'שובך דוכיפת מעץ ארז',
+    subtitle: 'בית חם לדוכיפת המלווה את המסע שלך',
+    cost: 210,
     genderTarget: 'both',
-    previewImg: '/images/wearables/scarf-gold.png',
-    badge: 'מהודר',
+    iconEmoji: '🏡',
+    badge: 'חיות א"י',
+    accentColor: '#0F766E',
+    learningFactHe:
+      'פְּנִינַת לָשׁוֹן: הַדּוּכִיפַת הִיא הַצִּפּוֹר הַלְּאֻמִּית שֶׁל יִשְׂרָאֵל, וּמַבְטְאִים אוֹתָהּ דּוּ-כִּי-פַת! הַשּׁוֹבָךְ הוּא בַּיִת קָטָן לְצִפּוֹרִים.',
   },
   {
-    id: 'wear-scarf-forest',
-    slot: 'scarf',
-    value: 'scarf-forest',
-    title: 'צעיף סיירים יער-זית ונייבי',
-    subtitle: 'צעיף מטיילים חם ונעים לטיולים',
-    cost: 250,
+    id: 'sr-israel-map',
+    slot: 'studyRoom',
+    value: 'israel-map',
+    title: 'מפת ארץ ישראל העתיקה',
+    subtitle: 'קישוט קיר מרהיב עם חבלי הארץ הקדושים',
+    cost: 240,
     genderTarget: 'both',
-    previewImg: '/images/wearables/scarf-forest.png',
+    iconEmoji: '🗺️',
+    badge: 'נדיר',
+    accentColor: '#5B21B6',
+    learningFactHe:
+      'פְּנִינַת לָשׁוֹן: בְּאֶרֶץ יִשְׂרָאֵל חֲבָלִים שׁוֹנִים — הַגָּלִיל הַיָּרֹק בַּצָּפוֹן, הַשְּׁפֵלָה וּמִישׁוֹר הַחוֹף בַּמֶּרְכָּז, וְהַנֶּגֶב בַּדָּרוֹם.',
   },
 
-  // --- רקעי נוף ארץ ישראל ---
+  // =========================================================================
+  // 3. מסגרות נוף לאווטאר + חיות לוויה חכמות עם בונוס תרגול (+2 מטבעות)
+  // =========================================================================
   {
     id: 'room-jerusalem',
     slot: 'room',
     value: 'jerusalem-window',
-    title: 'רקע ירושלים של זהב',
-    subtitle: 'חומות ירושלים ושמי תכלת חמימים',
+    title: 'מסגרת ירושלים של זהב',
+    subtitle: 'מסגרת אבני ירושלים וגוון חם',
     cost: 0,
     genderTarget: 'both',
+    iconEmoji: '🕌',
   },
   {
     id: 'room-galilee',
     slot: 'room',
     value: 'galilee-window',
-    title: 'רקע אגם החולה והגליל',
-    subtitle: 'ציפורים נודדות ונוף ירוק מרענן',
-    cost: 200,
+    title: 'מסגרת אגם החולה והגליל',
+    subtitle: 'גוון ירוק מרענן של צפון הארץ',
+    cost: 140,
     genderTarget: 'both',
+    iconEmoji: '🌿',
   },
   {
     id: 'room-sea',
     slot: 'room',
     value: 'mediterranean-window',
-    title: 'רקע חוף הים התיכון',
-    subtitle: 'גלים כחולים ואוויר ים צלול',
-    cost: 240,
+    title: 'מסגרת חוף הים התיכון',
+    subtitle: 'כחול צלול של חופי ישראל',
+    cost: 160,
     genderTarget: 'both',
+    iconEmoji: '🌊',
+  },
+  {
+    id: 'room-shkediya',
+    slot: 'room',
+    value: 'shkediya-spring',
+    title: 'מסגרת פריחת השקדייה',
+    subtitle: 'מסגרת חגיגית בצבעי ט״ו בשבט',
+    cost: 180,
+    genderTarget: 'both',
+    iconEmoji: '🌸',
+    badge: 'חגיגי',
+  },
+  {
+    id: 'room-chumash',
+    slot: 'room',
+    value: 'chumash-gold',
+    title: 'מסגרת כתר תורה וזהב',
+    subtitle: 'מסגרת סגול-זהב מכובדת למתמידים',
+    cost: 220,
+    genderTarget: 'both',
+    iconEmoji: '👑',
+    badge: 'יוקרתי',
   },
 
-  // --- כלי עזר שימושיים לתרגול ---
+  {
+    id: 'comp-hoopoe',
+    slot: 'companion',
+    value: 'hoopoe',
+    title: 'דוכיפת חוקר (בסיסי)',
+    subtitle: 'סמל הדוכיפת שמלווה אותך מיום הראשון',
+    cost: 0,
+    genderTarget: 'both',
+    iconEmoji: '🐦',
+  },
+  {
+    id: 'comp-dove',
+    slot: 'companion',
+    value: 'dove',
+    title: 'יונת ירושלים',
+    subtitle: 'שותף נאמן לפינת הדמות שלך',
+    cost: 160,
+    genderTarget: 'both',
+    iconEmoji: '🕊️',
+    badge: '+2 🪙 בתרגול',
+    learningPerkHe: '+2 🪙 בונוס ליווי בכל סיום משימה!',
+  },
+  {
+    id: 'comp-gazelle',
+    slot: 'companion',
+    value: 'gazelle',
+    title: 'יעל עין גדי',
+    subtitle: 'מטפס הרים זריז שאוהב שורשים ומילים',
+    cost: 190,
+    genderTarget: 'both',
+    iconEmoji: '🦌',
+    badge: '+2 🪙 בתרגול',
+    learningPerkHe: '+2 🪙 בונוס ליווי בכל סיום משימה!',
+  },
+  {
+    id: 'comp-hoopoe-winter',
+    slot: 'companion',
+    value: 'hoopoe-winter',
+    title: 'דוכיפת החורף',
+    subtitle: 'מלווה חם לימי הגשם והנדידה',
+    cost: 210,
+    genderTarget: 'both',
+    iconEmoji: '🧣',
+    badge: '+2 🪙 בתרגול',
+    learningPerkHe: '+2 🪙 בונוס ליווי בכל סיום משימה!',
+  },
+  {
+    id: 'comp-hoopoe-scholar',
+    slot: 'companion',
+    value: 'hoopoe-scholar',
+    title: 'דוכיפת תלמיד חכם',
+    subtitle: 'הדוכיפת המהודרת של אלופי ההתמדה',
+    cost: 260,
+    genderTarget: 'both',
+    iconEmoji: '📜',
+    badge: '+2 🪙 בתרגול',
+    learningPerkHe: '+2 🪙 בונוס ליווי בכל סיום משימה!',
+  },
+
+  // =========================================================================
+  // 4. כלי עזר שימושיים לתרגול
+  // =========================================================================
   {
     id: 'pwr-freeze',
     slot: 'powerup',
@@ -255,6 +310,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     subtitle: 'מוסיף זמן רגוע או מבטל לחץ שעון במשימה',
     cost: 90,
     genderTarget: 'both',
+    iconEmoji: '⏱️',
   },
   {
     id: 'pwr-lens',
@@ -264,6 +320,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     subtitle: 'חושפת ניקוד ושורש מילה ברמות הגבוהות',
     cost: 90,
     genderTarget: 'both',
+    iconEmoji: '🔍',
   },
 ];
 

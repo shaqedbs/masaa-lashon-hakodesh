@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { HelpCircle, Volume2 } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { BookOpen, CheckCircle2, Volume2 } from 'lucide-react';
 import type { StudentProfile } from '../types/models';
-import { getScaffoldingPolicy } from '../services/adaptiveEngine';
-import { playFrenchAudio } from '../services/speechEngine';
+import { playFrenchAudio, stopSpeech } from '../services/speechEngine';
+import { HoopoeMascot } from './HoopoeMascot';
 
 interface FrenchSupportPillProps {
   student: StudentProfile;
@@ -11,116 +11,296 @@ interface FrenchSupportPillProps {
   isQuiz?: boolean;
   label?: string;
   compact?: boolean;
+  /** Default true: asks the student in French if they tried reading Hebrew first before revealing translation */
+  requireTryFirst?: boolean;
+  alwaysAvailable?: boolean;
 }
 
+const TRY_FIRST_PROMPT_FR =
+  'Est-ce que tu as d’abord essayé de lire tout seul en hébreu sans comprendre ?';
+
 /**
- * מציג תמיכה בצרפתית המותאמת במדויק ליכולת הקריאה בצרפתית:
- * - תלמיד משמיעה בלבד ('spoken_only'): מקבל כפתור שמע צרפתי נקי ללא טקסט כתוב.
- * - תלמיד קורא צרפתית ('reads_french'): מקבל גם טקסט צרפתי (אוטומטית או בלחיצת הצלה) וגם כפתור שמע.
+ * כפתור עזר בצרפתית המגן על הקריאה העצמאית:
+ * 1. תחילה התלמיד רואה רק כפתור לבקשת תרגום (בלי שהתשובה מופיעה מראש).
+ * 2. בלחיצה קופצת שאלה בצרפתית (בדיבור, ובכתב רק לקורא צרפתית): "האם ניסית לקרוא לבד ולא הבנת?"
+ * 3. רק לאחר אישור שהתלמיד ניסה לקרוא לבד — מושמע (ומוצג לקורא צרפתית) התרגום המלא בצרפתית.
  */
 export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
   student,
   frKey = '',
   writtenFr,
   isQuiz = false,
-  label = 'הסבר בצרפתית',
+  label = 'שמע תרגום לצרפתית',
   compact = false,
+  requireTryFirst = true,
+  alwaysAvailable = true,
 }) => {
-  const policy = getScaffoldingPolicy(student, isQuiz);
-  const [revealed, setRevealed] = useState(policy.showWrittenFrenchByDefault);
+  const [unlocked, setUnlocked] = useState(!requireTryFirst);
+  const [tryAloneNudge, setTryAloneNudge] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
-  if (isQuiz || (!policy.allowFrenchAudioHint && !policy.allowWrittenFrenchLifeline)) {
+  useEffect(() => {
+    setUnlocked(!requireTryFirst);
+    setTryAloneNudge(false);
+  }, [frKey, writtenFr, requireTryFirst]);
+
+  if (isQuiz || (!alwaysAvailable && student.currentStation >= 5 && !student.inUlpan)) {
+    return null;
+  }
+
+  if (!writtenFr && !frKey) {
     return null;
   }
 
   const isReadsFrench = student.frenchLiteracy === 'reads_french';
 
-  // Spoken-only mode: audio button ONLY (no written French!)
-  if (!isReadsFrench) {
-    return (
-      <button
-        type="button"
-        className="btn-soft"
-        onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
-        style={{
-          background: '#F0F9FF',
-          borderColor: '#BAE6FD',
-          color: '#0369A1',
-          padding: compact ? '0.35rem 0.7rem' : '0.45rem 0.9rem',
-          fontSize: compact ? '0.84rem' : '0.9rem',
-        }}
-      >
-        <Volume2 size={16} aria-hidden="true" />
-        <span>🇫🇷 {label} (שמיעה)</span>
-      </button>
-    );
-  }
-
-  // Reads French mode: if revealed (by default at low stations or after clicking lifeline) show written + audio button
-  if (!revealed) {
-    return (
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+  // Legacy immediate mode (used only for passive Ulpan Alef-Bet / Survival flashcards)
+  if (!requireTryFirst) {
+    if (!isReadsFrench) {
+      return (
         <button
           type="button"
           className="btn-soft"
-          onClick={() => setRevealed(true)}
+          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
           style={{
             background: '#F0F9FF',
             borderColor: '#BAE6FD',
             color: '#0369A1',
             padding: compact ? '0.35rem 0.7rem' : '0.45rem 0.9rem',
-            fontSize: '0.86rem',
+            fontSize: compact ? '0.84rem' : '0.9rem',
           }}
         >
-          <HelpCircle size={15} aria-hidden="true" />
-          רמז בצרפתית (כתוב + שמע)
+          <Volume2 size={16} aria-hidden="true" />
+          <span>🇫🇷 {label} (שמיעה)</span>
+        </button>
+      );
+    }
+    return (
+      <div
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          flexWrap: 'wrap',
+          background: '#F0F9FF',
+          border: '1.5px solid #BAE6FD',
+          borderRadius: 12,
+          padding: compact ? '0.35rem 0.7rem' : '0.5rem 0.85rem',
+          fontSize: '0.9rem',
+          color: '#0369A1',
+        }}
+      >
+        {writtenFr && (
+          <span dir="ltr" style={{ fontWeight: 600 }}>
+            🇫🇷 {writtenFr}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
+          aria-label="האזן להסבר בצרפתית"
+          style={{
+            minBlockSize: 30,
+            minInlineSize: 30,
+            borderRadius: 8,
+            border: '1px solid #7DD3FC',
+            background: '#FFFFFF',
+            color: '#0369A1',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.25rem',
+            padding: '0.2rem 0.5rem',
+            fontWeight: 700,
+            fontSize: '0.8rem',
+          }}
+        >
+          <Volume2 size={14} aria-hidden="true" />
+          שמע
+        </button>
+      </div>
+    );
+  }
+
+  const handleOpenGate = () => {
+    setTryAloneNudge(false);
+    if (dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal();
+    }
+    void playFrenchAudio('fr_try_first_prompt', student.audioPrefs, TRY_FIRST_PROMPT_FR);
+  };
+
+  const handleConfirmTried = () => {
+    dialogRef.current?.close();
+    setUnlocked(true);
+    setTryAloneNudge(false);
+    void playFrenchAudio(frKey, student.audioPrefs, writtenFr);
+  };
+
+  const handleTryAloneFirst = () => {
+    stopSpeech();
+    dialogRef.current?.close();
+    setTryAloneNudge(true);
+  };
+
+  if (unlocked) {
+    if (!isReadsFrench) {
+      return (
+        <button
+          type="button"
+          className="btn-soft"
+          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
+          style={{
+            background: '#F0F9FF',
+            borderColor: '#7DD3FC',
+            color: '#0369A1',
+            padding: compact ? '0.35rem 0.75rem' : '0.45rem 0.95rem',
+            fontSize: compact ? '0.84rem' : '0.9rem',
+          }}
+        >
+          <Volume2 size={16} aria-hidden="true" />
+          <span>🇫🇷 שמע שוב בצרפתית</span>
+        </button>
+      );
+    }
+
+    return (
+      <div
+        className="anim-pop"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          flexWrap: 'wrap',
+          background: '#F0F9FF',
+          border: '1.5px solid #7DD3FC',
+          borderRadius: 12,
+          padding: compact ? '0.4rem 0.75rem' : '0.55rem 0.9rem',
+          fontSize: '0.9rem',
+          color: '#0369A1',
+          maxWidth: '100%',
+        }}
+      >
+        {writtenFr && (
+          <span dir="ltr" style={{ fontWeight: 600, lineHeight: 1.45 }}>
+            🇫🇷 {writtenFr}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
+          aria-label="האזן שוב לתרגום בצרפתית"
+          style={{
+            minBlockSize: 32,
+            minInlineSize: 32,
+            borderRadius: 8,
+            border: '1px solid #0284C7',
+            background: '#FFFFFF',
+            color: '#0369A1',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.25rem',
+            padding: '0.2rem 0.55rem',
+            fontWeight: 700,
+            fontSize: '0.8rem',
+          }}
+        >
+          <Volume2 size={14} aria-hidden="true" />
+          שמע שוב
         </button>
       </div>
     );
   }
 
   return (
-    <div
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.5rem',
-        flexWrap: 'wrap',
-        background: '#F0F9FF',
-        border: '1.5px solid #BAE6FD',
-        borderRadius: 12,
-        padding: compact ? '0.35rem 0.7rem' : '0.5rem 0.85rem',
-        fontSize: '0.9rem',
-        color: '#0369A1',
-      }}
-    >
-      {writtenFr && (
-        <span dir="ltr" style={{ fontWeight: 600 }}>
-          🇫🇷 {writtenFr}
-        </span>
-      )}
+    <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem' }}>
       <button
         type="button"
-        onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
-        aria-label="האזן להסבר בצרפתית"
+        className="btn-soft"
+        onClick={handleOpenGate}
         style={{
-          minBlockSize: 30,
-          minInlineSize: 30,
-          borderRadius: 8,
-          border: '1px solid #7DD3FC',
-          background: '#FFFFFF',
+          background: '#F0F9FF',
+          borderColor: '#BAE6FD',
           color: '#0369A1',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.25rem',
-          padding: '0.2rem 0.5rem',
-          fontWeight: 700,
-          fontSize: '0.8rem',
+          padding: compact ? '0.35rem 0.75rem' : '0.45rem 0.9rem',
+          fontSize: compact ? '0.83rem' : '0.88rem',
         }}
       >
-        <Volume2 size={14} aria-hidden="true" />
-        שמע
+        <Volume2 size={15} aria-hidden="true" />
+        <span>🇫🇷 {label}</span>
       </button>
+
+      {tryAloneNudge && (
+        <span
+          className="pill-badge anim-pop"
+          style={{ background: '#DCFCE7', color: '#166534', fontSize: '0.8rem' }}
+        >
+          💪 כָּל הַכָּבוֹד! נַסֵּה לִקְרֹא בְּעִבְרִית קֹדֶם!
+        </span>
+      )}
+
+      <dialog ref={dialogRef} closedby="any" aria-labelledby={titleId}>
+        <div style={{ padding: '1.35rem', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.85rem', alignItems: 'center' }}>
+          <HoopoeMascot size={64} mood="encouraging" />
+          <h1 id={titleId} className="nikud-text" style={{ fontSize: '1.3rem', color: 'var(--teal-dark)', margin: 0 }}>
+            רֶגַע לִפְנֵי הַתַּרְגּוּם לְצָרְפָתִית!
+          </h1>
+
+          <p className="nikud-text" style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.96rem', lineHeight: 1.55 }}>
+            הַאִם נִסִּיתָ קֹדֶם לִקְרֹא לְבַד בְּעִבְרִית וְלֹא הֵבַנְתָּ?
+          </p>
+
+          {isReadsFrench && (
+            <p
+              dir="ltr"
+              style={{
+                margin: 0,
+                padding: '0.6rem 0.85rem',
+                borderRadius: 12,
+                background: '#F0F9FF',
+                border: '1.5px solid #BAE6FD',
+                color: '#0369A1',
+                fontWeight: 700,
+                fontSize: '0.95rem',
+              }}
+            >
+              🇫🇷 {TRY_FIRST_PROMPT_FR}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="btn-soft"
+            style={{ fontSize: '0.86rem', padding: '0.35rem 0.85rem' }}
+            onClick={() => void playFrenchAudio('fr_try_first_prompt', student.audioPrefs, TRY_FIRST_PROMPT_FR)}
+          >
+            <Volume2 size={15} aria-hidden="true" />
+            הַקְשֵׁב שׁוּב לַשְּׁאֵלָה בְּצָרְפָתִית
+          </button>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', justifyContent: 'center', width: '100%', marginTop: '0.2rem' }}>
+            <button
+              type="button"
+              autoFocus
+              className="btn-soft"
+              onClick={handleTryAloneFirst}
+              style={{ flex: '1 1 180px' }}
+            >
+              <BookOpen size={16} aria-hidden="true" />
+              {isReadsFrench ? 'אֲנַסֶּה קֹדֶם לְבַד (Je réessaie seul)' : 'אֲנַסֶּה קֹדֶם לִקְרֹא לְבַד'}
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleConfirmTried}
+              style={{ flex: '1 1 200px' }}
+            >
+              <CheckCircle2 size={16} aria-hidden="true" />
+              {isReadsFrench ? 'כֵּן, נִסִּיתִי וְלֹא הֵבַנְתִּי — תַּרְגֵּם' : 'כֵּן, נִסִּיתִי וְלֹא הֵבַנְתִּי — הַשְׁמַע'}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 };

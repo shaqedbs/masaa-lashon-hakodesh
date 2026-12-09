@@ -13,18 +13,22 @@ import {
   getScaffoldingPolicy,
   updateStealthMastery,
 } from '../adaptiveEngine';
-import { DEFAULT_AUDIO_PREFS, DEFAULT_BOYS_AVATAR } from '../dataStore';
+import { DEFAULT_AUDIO_PREFS, DEFAULT_BOYS_AVATAR, loadDatabase } from '../dataStore';
 import { resolvePublicUrl } from '../speechEngine';
 import { analyzeHebrewWorksheetText } from '../worksheetAnalyzer';
-import type { StudentProfile } from '../../types/models';
+import type { StationNumber, StudentProfile } from '../../types/models';
 import { g } from '../../data/i18nGender';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
 import { READING_DETECTIVE_BANK } from '../../data/readingDetectiveBank';
 import { SENTENCE_BANK } from '../../data/sentenceBank';
-import { PASSAGES_BANK } from '../../data/passagesBank';
+import { CORE_PASSAGES, PASSAGES_BANK } from '../../data/passagesBank';
+import { SHOP_ITEMS } from '../../data/shopCatalog';
 import { PLACEMENT_QUESTIONS } from '../../components/PlacementQuest';
 import { RASHI_EPISODES, RASHI_HEROES } from '../../data/rashiSagaBank';
+import { splitSentences, stripNikud } from '../../utils/hebrewText';
+import { buildLevelAdaptedTasks } from '../../utils/passageTasks';
+import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import {
   ULPAN_ALEFBET,
   ULPAN_MEANING_BRIDGE,
@@ -244,7 +248,7 @@ describe('Pre-generated Audio Manifest Completeness', () => {
       expect(fs.statSync(abs).size).toBeGreaterThan(800);
     }
 
-    for (const p of PASSAGES_BANK) {
+    for (const p of CORE_PASSAGES) {
       const pUrls = manifest.passages[p.id];
       expect(pUrls, `Missing passage audio for ${p.id}`).toBeTruthy();
       expect(pUrls.length).toBe(p.paragraphsNikud.length);
@@ -287,7 +291,7 @@ describe('Pre-generated Audio Manifest Completeness', () => {
     expect(RASHI_EPISODES.filter((e) => e.campaignId === 'hero-side').length).toBe(18);
   });
 
-  it('ships all calibrated Nano Banana avatar portraits, wearables, and Rashi hero art on disk', () => {
+  it('ships all clean Nano Banana avatar portraits and Rashi hero art on disk', () => {
     const expectedImages = [
       'avatars/base-1.webp',
       'avatars/base-2.webp',
@@ -295,15 +299,6 @@ describe('Pre-generated Audio Manifest Completeness', () => {
       'avatars/base-4.webp',
       'avatars/base-5.webp',
       'avatars/base-6.webp',
-      'wearables/hat-tembel.png',
-      'wearables/hat-explorer.png',
-      'wearables/hat-winter.png',
-      'wearables/shades-aviator.png',
-      'wearables/shades-sport.png',
-      'wearables/shades-round.png',
-      'wearables/scarf-blue.png',
-      'wearables/scarf-gold.png',
-      'wearables/scarf-forest.png',
       'rashi/hero-dani.webp',
       'rashi/hero-yosef.webp',
       'rashi/hero-yehuda.webp',
@@ -325,6 +320,94 @@ describe('Pre-generated Audio Manifest Completeness', () => {
     for (const item of res.items) {
       expect(item.meaningHe.trim().length).toBeGreaterThan(0);
       expect(item.similarWords.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+describe('Year-Long Passages, Level-Adapted Tasks, Retry Feedback, and Option A Shop', () => {
+  it('provides at least 42 passages (>= 7 per level 1-6) with valid French translations, sentence parity, and proof bounds', () => {
+    expect(PASSAGES_BANK.length).toBeGreaterThanOrEqual(42);
+
+    for (const level of [1, 2, 3, 4, 5, 6] as StationNumber[]) {
+      const count = PASSAGES_BANK.filter((p) => p.level === level).length;
+      expect(count, `Level ${level} passage count`).toBeGreaterThanOrEqual(7);
+    }
+
+    for (const p of PASSAGES_BANK) {
+      expect(p.translationFr && p.translationFr.trim().length > 10, `Missing translationFr on ${p.id}`).toBe(true);
+      expect(p.speechText.trim().length).toBeGreaterThan(10);
+      expect(p.paragraphsNikud.length).toBe(p.paragraphsPlain.length);
+
+      for (let i = 0; i < p.paragraphsNikud.length; i++) {
+        const nikudSents = splitSentences(p.paragraphsNikud[i]);
+        const plainSents = splitSentences(p.paragraphsPlain[i]);
+        expect(nikudSents.length, `Sentence count parity failed on ${p.id} para ${i}`).toBe(plainSents.length);
+      }
+
+      for (const q of p.questions) {
+        expect(q.promptFr && q.promptFr.trim().length > 4, `Missing promptFr on ${p.id}:${q.id}`).toBe(true);
+        if (q.type === 'proof') {
+          expect(q.proofParagraphIndex).toBeGreaterThanOrEqual(0);
+          expect(q.proofParagraphIndex!).toBeLessThan(p.paragraphsNikud.length);
+          const sents = splitSentences(p.paragraphsNikud[q.proofParagraphIndex!]);
+          expect(q.proofSentenceIndex, `Invalid proofSentenceIndex on ${p.id}:${q.id}`).toBeGreaterThanOrEqual(0);
+          expect(q.proofSentenceIndex!, `Out-of-bounds proofSentenceIndex on ${p.id}:${q.id}`).toBeLessThan(sents.length);
+        } else {
+          expect(q.optionsNikud?.length).toBeGreaterThanOrEqual(2);
+          expect(q.correctIndex).toBeGreaterThanOrEqual(0);
+          expect(q.correctIndex!).toBeLessThan(q.optionsNikud!.length);
+        }
+      }
+    }
+  });
+
+  it('builds level-adapted tasks cleanly for stations 1, 3, and 6', () => {
+    const sample = PASSAGES_BANK[0];
+    const t1 = buildLevelAdaptedTasks(sample, 1);
+    const t3 = buildLevelAdaptedTasks(sample, 3);
+    const t6 = buildLevelAdaptedTasks(sample, 6);
+
+    expect(t1.length).toBe(3);
+    expect(t1.some((q) => q.type === 'vocab_context')).toBe(true);
+    expect(t3.length).toBe(4);
+    expect(t3.some((q) => q.type === 'vocab_context')).toBe(true);
+    expect(t6.length).toBe(4);
+    expect(t6[0].type === 'proof' || t6[0].type === 'inference').toBe(true);
+  });
+
+  it('formats warm retry & success messages properly for male and female', () => {
+    const mRetry = getEncouragingRetryMessage(1, 'male', 'choice');
+    const fRetry = getEncouragingRetryMessage(1, 'female', 'choice');
+    expect(mRetry).not.toBe(fRetry);
+    expect(getEncouragingRetryMessage(2, 'male', 'highlight').length).toBeGreaterThan(10);
+    expect(getEncouragingRetryMessage(1, 'female', 'sentence').length).toBeGreaterThan(10);
+    expect(stripNikud(getSuccessMessage('male', true))).toContain('צדקת');
+    expect(stripNikud(getSuccessMessage('female', true))).toContain('צדקת');
+  });
+
+  it('implements clean Option A shop items with 6 Study Room treasures, 5 frames, 5 companions, and zero sticker slots', () => {
+    const stickerSlots = SHOP_ITEMS.filter(
+      (i) => i.slot === 'hat' || i.slot === 'sunglasses' || i.slot === 'scarf'
+    );
+    expect(stickerSlots.length).toBe(0);
+    expect(SHOP_ITEMS.filter((i) => i.slot === 'baseAvatar').length).toBe(6);
+    expect(SHOP_ITEMS.filter((i) => i.slot === 'room').length).toBe(5);
+    expect(SHOP_ITEMS.filter((i) => i.slot === 'companion').length).toBe(5);
+    const studyItems = SHOP_ITEMS.filter((i) => i.slot === 'studyRoom');
+    expect(studyItems.length).toBe(6);
+    for (const sItem of studyItems) {
+      expect(sItem.learningFactHe && sItem.learningFactHe.length > 10).toBe(true);
+    }
+    expect(SHOP_ITEMS.filter((i) => i.slot === 'powerup').length).toBe(2);
+  });
+
+  it('keeps public seed database free of real personal teacher names', () => {
+    const seed = loadDatabase();
+    for (const t of seed.teachers) {
+      expect(t.name).not.toContain('שקד');
+    }
+    for (const s of seed.students) {
+      expect(s.name).not.toContain('שקד');
     }
   });
 });
