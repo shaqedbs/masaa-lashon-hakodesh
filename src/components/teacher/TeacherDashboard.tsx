@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  BookOpen,
   Calendar,
   Check,
   Copy,
@@ -12,7 +13,10 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Search,
+  Sparkles,
   Square,
+  Trash2,
   Users,
 } from 'lucide-react';
 import type {
@@ -22,6 +26,7 @@ import type {
   ErrorCategory,
   GradeLevel,
   HolidayKey,
+  SagaCampaignId,
   StudentProfile,
   TeacherAssignment,
   TeacherProfile,
@@ -33,12 +38,16 @@ import {
 } from '../../services/adaptiveEngine';
 import { getMultiYearHolidaySchedule, toIsoDate } from '../../services/hebrewCalendar';
 import {
+  clearDemoStudentsForLaunch,
   ensureClassroom,
   registerStudent,
   resetDemoDatabase,
   resetStudentPin,
+  startNewStorySeason,
+  updateStoryConfig,
   updateStudent,
 } from '../../services/dataStore';
+import { SAGA_CAMPAIGNS } from '../../data/rashiSagaBank';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
 
@@ -49,6 +58,7 @@ interface TeacherDashboardProps {
   onSetPreviewHoliday: (h: HolidayKey | null) => void;
   onUpdateDb: (db: AppDatabase) => void;
   onLogout: () => void;
+  onEnterTeacherInspector?: () => void;
   onPreviewStudentMode: (student: StudentProfile) => void;
 }
 
@@ -59,11 +69,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   onSetPreviewHoliday,
   onUpdateDb,
   onLogout,
+  onEnterTeacherInspector,
   onPreviewStudentMode,
 }) => {
   const [tab, setTab] = useState<'students' | 'heatmap' | 'studio' | 'parents' | 'calendar'>('students');
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
   const [statusBanner, setStatusBanner] = useState('');
+  const demoClearDialogRef = useRef<HTMLDialogElement>(null);
 
   // Add student state
   const [newStuName, setNewStuName] = useState('');
@@ -329,6 +341,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             ))}
           </select>
 
+          {onEnterTeacherInspector && (
+            <button type="button" className="btn-gold" onClick={onEnterTeacherInspector}>
+              <Search size={15} aria-hidden="true" />
+              מצב בדיקה מלא (ללא סיסמאות)
+            </button>
+          )}
+
           <button
             type="button"
             className="btn-soft"
@@ -384,33 +403,55 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       {tab === 'students' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <section className="game-card" style={{ overflowX: 'auto' }}>
-            <h2 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--teal-dark)' }}>
-              מצב התלמידים (הרמות מוצגות למורה ולצוות — התלמיד חווה תגמול הוגן על מאמץ)
-            </h2>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720, textAlign: 'right' }}>
-              <thead>
-                <tr style={{ borderBottom: '2px solid var(--border-subtle)', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                  <th style={{ padding: '0.6rem' }}>תלמיד וכיתה</th>
-                  <th style={{ padding: '0.6rem' }}>צרפתית ואולפן</th>
-                  <th style={{ padding: '0.6rem' }}>תחנה / רמת מערכת</th>
-                  <th style={{ padding: '0.6rem' }}>4 צירים (קריאה / אוצר / הבנה / ניסוח)</th>
-                  <th style={{ padding: '0.6rem' }}>מאמץ ורצף</th>
-                  <th style={{ padding: '0.6rem' }}>מעקב והערות</th>
-                  <th style={{ padding: '0.6rem' }}>פעולות</th>
-                </tr>
-              </thead>
-              <tbody>
-                {scopedStudents.map((stu) => {
-                  const cls = db.classrooms.find((c) => c.id === stu.classId);
-                  const inactiveDays = daysSince(stu.lastPracticeDate);
-                  const sysLevel = averageMastery(stu.mastery);
-                  const isReadsFrench = stu.frenchLiteracy === 'reads_french';
-                  return (
-                    <tr key={stu.id} style={{ borderBottom: '1px solid #F1EFEA' }}>
-                      <td style={{ padding: '0.7rem 0.6rem' }}>
-                        <strong className="nikud-text" style={{ fontSize: '1.05rem' }}>{stu.name}</strong>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--text-soft)' }}>כיתה {cls?.grade}׳{cls?.classNumber}</div>
-                      </td>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.75rem' }}>
+              <h2 style={{ fontSize: '1.2rem', margin: 0, color: 'var(--teal-dark)' }}>
+                מצב התלמידים (הרמות מוצגות למורה ולצוות — התלמיד חווה תגמול הוגן על מאמץ)
+              </h2>
+              <button
+                type="button"
+                className="btn-soft"
+                style={{ borderColor: '#FCA5A5', background: '#FEF2F2', color: '#991B1B', fontSize: '0.84rem' }}
+                onClick={() => demoClearDialogRef.current?.showModal()}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                🧹 נקה תלמידי הדגמה להשקה אמיתית
+              </button>
+            </div>
+
+            {scopedStudents.length === 0 ? (
+              <p style={{ margin: '0.5rem 0', color: 'var(--text-muted)' }}>
+                רשימת התלמידים נקייה כעת ומוכנה להשקה אמיתית! השתמש בטופס למטה כדי לרשום את תלמידי הכיתה שלך.
+              </p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720, textAlign: 'right' }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid var(--border-subtle)', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                    <th style={{ padding: '0.6rem' }}>תלמיד וכיתה</th>
+                    <th style={{ padding: '0.6rem' }}>צרפתית ואולפן</th>
+                    <th style={{ padding: '0.6rem' }}>תחנה / רמת מערכת</th>
+                    <th style={{ padding: '0.6rem' }}>4 צירים (קריאה / אוצר / הבנה / ניסוח)</th>
+                    <th style={{ padding: '0.6rem' }}>מאמץ ורצף</th>
+                    <th style={{ padding: '0.6rem' }}>מעקב והערות</th>
+                    <th style={{ padding: '0.6rem' }}>פעולות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scopedStudents.map((stu) => {
+                    const cls = db.classrooms.find((c) => c.id === stu.classId);
+                    const inactiveDays = daysSince(stu.lastPracticeDate);
+                    const sysLevel = averageMastery(stu.mastery);
+                    const isReadsFrench = stu.frenchLiteracy === 'reads_french';
+                    return (
+                      <tr key={stu.id} style={{ borderBottom: '1px solid #F1EFEA' }}>
+                        <td style={{ padding: '0.7rem 0.6rem' }}>
+                          <strong className="nikud-text" style={{ fontSize: '1.05rem' }}>{stu.name}</strong>
+                          <div style={{ fontSize: '0.82rem', color: 'var(--text-soft)' }}>כיתה {cls?.grade}׳{cls?.classNumber}</div>
+                          {stu.pinPlain && (
+                            <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.74rem', marginTop: '0.25rem' }}>
+                              🔑 קוד הדגמה: {stu.pinPlain}
+                            </span>
+                          )}
+                        </td>
                       <td style={{ padding: '0.7rem 0.6rem' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
                           <button
@@ -483,6 +524,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 })}
               </tbody>
             </table>
+            )}
           </section>
 
           {/* Add Student Quick Form */}
@@ -515,6 +557,77 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               הוסף תלמיד
             </button>
           </form>
+
+          {/* Rashi Story Campaign & Season Control */}
+          <section className="game-card" style={{ background: 'linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%)', borderColor: '#FDE68A' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.65rem' }}>
+              <div>
+                <h2 style={{ fontSize: '1.15rem', margin: 0, color: '#4C1D95', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <BookOpen size={18} aria-hidden="true" />
+                  ניהול עלילות חבורת רש״י (עונה {db.storyConfig.seasonNumber})
+                </h2>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+                  בחרו אילו עלילות פתוחות במקביל (לכמה חודשים), פתחו פרקים חופשית או התחילו עלילה / עונה חדשה לכל בית הספר.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-gold"
+                onClick={() => {
+                  onUpdateDb(startNewStorySeason(db, db.storyConfig.activeCampaigns));
+                  setStatusBanner(`✨ הופעלה עונה ${db.storyConfig.seasonNumber + 1} חדשה לחבורת רש״י!`);
+                }}
+              >
+                <Sparkles size={16} aria-hidden="true" />
+                התחל עלילה / עונה חדשה
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+              {(['saga-genizah', 'saga-hoopoe'] as SagaCampaignId[]).map((cid) => {
+                const isActive = db.storyConfig.activeCampaigns.includes(cid);
+                return (
+                  <button
+                    key={cid}
+                    type="button"
+                    className={isActive ? 'btn-primary' : 'btn-soft'}
+                    onClick={() => {
+                      const nextList = isActive
+                        ? db.storyConfig.activeCampaigns.filter((x) => x !== cid)
+                        : [...db.storyConfig.activeCampaigns, cid];
+                      if (nextList.length === 0) return;
+                      onUpdateDb(updateStoryConfig(db, { activeCampaigns: nextList }));
+                      setStatusBanner('📚 העלילות הפעילות של חבורת רש״י עודכנו בהצלחה.');
+                    }}
+                  >
+                    {isActive ? '✓ פעיל במקביל: ' : '+ הפעל: '}
+                    {SAGA_CAMPAIGNS[cid].badgeHe}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                className={db.storyConfig.pacingMode === 'teacher_unlocked' ? 'btn-gold' : 'btn-soft'}
+                onClick={() => {
+                  const nextMode =
+                    db.storyConfig.pacingMode === 'teacher_unlocked'
+                      ? 'multi_month'
+                      : 'teacher_unlocked';
+                  onUpdateDb(updateStoryConfig(db, { pacingMode: nextMode }));
+                  setStatusBanner(
+                    nextMode === 'teacher_unlocked'
+                      ? '🔓 כל פרקי העלילה נפתחו לתלמידים ולבדיקת המורה!'
+                      : '📅 הוחזר קצב התקדמות רב-חודשי לפי נקודות מאמץ.'
+                  );
+                }}
+              >
+                {db.storyConfig.pacingMode === 'teacher_unlocked'
+                  ? 'מצב פתיחה: כל הפרקים פתוחים (לחץ לחזור לקצב רב-חודשי)'
+                  : 'מצב פתיחה: קצב רב-חודשי (לחץ לפתוח הכל לבדיקה)'}
+              </button>
+            </div>
+          </section>
 
           {/* Coordination Notes from Ulpan Teacher */}
           <section className="game-card">
@@ -799,6 +912,43 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           </section>
         </div>
       )}
+
+      {/* Confirm Demo Wipe Dialog for Real School Launch */}
+      <dialog ref={demoClearDialogRef} aria-labelledby="clear-demo-title">
+        <div style={{ padding: '1.5rem', maxWidth: 460 }}>
+          <h2 id="clear-demo-title" style={{ fontSize: '1.25rem', color: '#991B1B', margin: '0 0 0.6rem' }}>
+            🧹 ניקוי תלמידי הדגמה לפני פרסום אמיתי
+          </h2>
+          <p style={{ margin: '0 0 0.85rem', color: '#334155', lineHeight: 1.55, fontSize: '0.94rem' }}>
+            פעולה זו תמחק את כל תלמידי ההדגמה (<strong>רפאל, נועם, דניאל, אליהו ויונתן</strong>) ואת הודעות הדוגמה, אך <strong>תשמור</strong> על כיתות בית הספר (ב׳1, ד׳1), המורים, השוברים וקבוצות האולפן כדי שתוכלו לרשום מיד את תלמידי הכיתה האמיתיים.
+          </p>
+          <p style={{ margin: '0 0 1.15rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            טיפ: בכל שלב ניתן לשחזר תלמידי הדגמה לבדיקה בלחיצה על &quot;איפוס הדגמה&quot;.
+          </p>
+          <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-soft"
+              onClick={() => demoClearDialogRef.current?.close()}
+            >
+              ביטול
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ background: '#DC2626', borderColor: '#B91C1C' }}
+              onClick={() => {
+                onUpdateDb(clearDemoStudentsForLaunch(db));
+                demoClearDialogRef.current?.close();
+                setStatusBanner('🧹 תלמידי ההדגמה נמחקו — המערכת נקייה ומוכנה לרישום התלמידים האמיתיים!');
+              }}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              כן, נקה תלמידי הדגמה להשקה
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 };

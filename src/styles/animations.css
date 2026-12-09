@@ -51,6 +51,42 @@
   }
 }
 
+@keyframes rashiKenBurnsZoom {
+  0%, 100% {
+    transform: scale(1) translate(0, 0);
+  }
+  50% {
+    transform: scale(1.07) translate(-0.8%, -0.8%);
+  }
+}
+
+@keyframes rashiKenBurnsPanLeft {
+  0%, 100% {
+    transform: scale(1.06) translateX(1.8%);
+  }
+  50% {
+    transform: scale(1.06) translateX(-1.8%);
+  }
+}
+
+@keyframes rashiKenBurnsPanRight {
+  0%, 100% {
+    transform: scale(1.06) translateX(-1.8%);
+  }
+  50% {
+    transform: scale(1.06) translateX(1.8%);
+  }
+}
+
+@keyframes rashiFoilSheen {
+  0% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 250% 0;
+  }
+}
+
 .anim-cloud {
   animation: driftCloud 12s ease-in-out infinite;
 }
@@ -71,12 +107,54 @@
   animation: coinPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.rashi-motion-zoom-in {
+  animation: rashiKenBurnsZoom 14s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.rashi-motion-pan-left {
+  animation: rashiKenBurnsPanLeft 15s ease-in-out infinite;
+}
+
+.rashi-motion-pan-right {
+  animation: rashiKenBurnsPanRight 15s ease-in-out infinite;
+}
+
+.rashi-float-slow {
+  animation: driftCloud 8s ease-in-out infinite;
+}
+
+.rashi-float-delay {
+  animation: driftCloudSlow 11s ease-in-out infinite;
+}
+
+.rashi-card-foil {
+  position: relative;
+  overflow: hidden;
+}
+
+.rashi-card-foil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.34) 48%, transparent 65%);
+  background-size: 200% 100%;
+  animation: rashiFoilSheen 6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-cloud,
   .anim-cloud-slow,
   .anim-bob,
   .anim-sparkle,
-  .anim-pop {
+  .anim-pop,
+  .rashi-motion-zoom-in,
+  .rashi-motion-pan-left,
+  .rashi-motion-pan-right,
+  .rashi-float-slow,
+  .rashi-float-delay,
+  .rashi-card-foil::after {
     animation: none !important;
   }
 }

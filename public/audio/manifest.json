@@ -357,7 +357,13 @@
     "mb-07": "/audio/items/mb-07.mp3",
     "mb-08": "/audio/items/mb-08.mp3",
     "mb-09": "/audio/items/mb-09.mp3",
-    "mb-10": "/audio/items/mb-10.mp3"
+    "mb-10": "/audio/items/mb-10.mp3",
+    "rashi-dani": "/audio/items/rashi-dani.mp3",
+    "rashi-yosef": "/audio/items/rashi-yosef.mp3",
+    "rashi-yehuda": "/audio/items/rashi-yehuda.mp3",
+    "rashi-shmuel": "/audio/items/rashi-shmuel.mp3",
+    "rashi-ariel": "/audio/items/rashi-ariel.mp3",
+    "rashi-eitan": "/audio/items/rashi-eitan.mp3"
   },
   "passages": {
     "pas-winter-1": [
@@ -824,6 +830,22 @@
     "mb-08": "/audio/fr/mb-08.mp3",
     "mb-09": "/audio/fr/mb-09.mp3",
     "mb-10": "/audio/fr/mb-10.mp3",
-    "pq_intro_fr": "/audio/fr/pq_intro_fr.mp3"
+    "pq_intro_fr": "/audio/fr/pq_intro_fr.mp3",
+    "pq_basic_fr": "/audio/fr/pq_basic_fr.mp3",
+    "pq_q1_fr": "/audio/fr/pq_q1_fr.mp3",
+    "pq_q2_fr": "/audio/fr/pq_q2_fr.mp3",
+    "pq_q3_fr": "/audio/fr/pq_q3_fr.mp3",
+    "pq_q4_fr": "/audio/fr/pq_q4_fr.mp3",
+    "pq_q5_fr": "/audio/fr/pq_q5_fr.mp3",
+    "pq_q6_fr": "/audio/fr/pq_q6_fr.mp3",
+    "pq_q7_fr": "/audio/fr/pq_q7_fr.mp3",
+    "pq_q8_fr": "/audio/fr/pq_q8_fr.mp3",
+    "exit_confirm_fr": "/audio/fr/exit_confirm_fr.mp3",
+    "rashi-dani": "/audio/fr/rashi-dani.mp3",
+    "rashi-yosef": "/audio/fr/rashi-yosef.mp3",
+    "rashi-yehuda": "/audio/fr/rashi-yehuda.mp3",
+    "rashi-shmuel": "/audio/fr/rashi-shmuel.mp3",
+    "rashi-ariel": "/audio/fr/rashi-ariel.mp3",
+    "rashi-eitan": "/audio/fr/rashi-eitan.mp3"
   }
 }

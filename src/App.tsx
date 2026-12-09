@@ -1,19 +1,46 @@
-import { useState } from 'react';
-import { BookOpen, BookOpenCheck, Compass, LogOut, ShoppingBag, Sparkles, UserCog } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  BookOpenCheck,
+  CheckCircle2,
+  Compass,
+  LogOut,
+  ShoppingBag,
+  Sparkles,
+  UserCog,
+  Volume2,
+} from 'lucide-react';
 import type {
   AppDatabase,
   AudioPrefs,
   AvatarConfig,
+  BaseAvatarId,
   HolidayKey,
   MasteryAxes,
+  RashiHeroId,
+  SagaCampaignId,
   StationNumber,
   StudentProfile,
+  StudentSessionCheckpoint,
   TeacherProfile,
   TeacherVoucherDefinition,
+  WearableHatId,
+  WearableScarfId,
+  WearableSunglassesId,
 } from './types/models';
 import type { ShopItem } from './data/shopCatalog';
-import { loadDatabase, recordPracticeResult, saveDatabase, updateStudent } from './services/dataStore';
-import { stopSpeech } from './services/speechEngine';
+import {
+  completeStoryEpisode,
+  loadDatabase,
+  loadLastActiveStudentId,
+  recordPracticeResult,
+  saveDatabase,
+  saveLastActiveStudentId,
+  saveStudentCheckpoint,
+  unlockRashiHero,
+  updateStudent,
+} from './services/dataStore';
+import { playFrenchAudio, stopSpeech } from './services/speechEngine';
 import { AuthScreen } from './components/AuthScreen';
 import { PlacementQuest } from './components/PlacementQuest';
 import { JourneyMap, type ActiveGameRoute } from './components/JourneyMap';
@@ -23,19 +50,112 @@ import { SentenceArchitectGame } from './components/games/SentenceArchitectGame'
 import { ComprehensionQuestGame } from './components/games/ComprehensionQuestGame';
 import { MistakeReviewBox } from './components/games/MistakeReviewBox';
 import { UlpanBonusHub } from './components/games/UlpanBonusHub';
+import { RashiClubAndSaga } from './components/RashiClubAndSaga';
 import { ShopAndAvatar } from './components/ShopAndAvatar';
 import { TeacherDashboard } from './components/teacher/TeacherDashboard';
 import { UlpanDashboard } from './components/teacher/UlpanDashboard';
 import { AudioControls } from './components/AudioControls';
 import { HoopoeMascot } from './components/HoopoeMascot';
 
+function describeRouteLabelHe(r: ActiveGameRoute): string {
+  switch (r.view) {
+    case 'rashi_club':
+      return 'חבורת רש״י והעלילה';
+    case 'shop':
+      return 'החנות והאווטאר';
+    case 'ulpan_hub':
+      return 'פינת האולפן';
+    case 'detective':
+      return 'בלש הקריאה';
+    case 'word_bridge':
+      return 'גשר המילים';
+    case 'sentences':
+      return 'בונה המשפטים';
+    case 'comprehension':
+      return 'ספריית הסיפורים';
+    case 'review_box':
+      return 'תיבת התיקונים';
+    default:
+      return 'מפת המסע';
+  }
+}
+
+function checkpointToRoute(cp?: StudentSessionCheckpoint): ActiveGameRoute {
+  if (!cp) return { view: 'map' };
+  switch (cp.view) {
+    case 'rashi_club':
+      return { view: 'rashi_club' };
+    case 'shop':
+      return { view: 'shop' };
+    case 'ulpan_hub':
+      return {
+        view: 'ulpan_hub',
+        activity:
+          (cp.detail?.activity as 'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge' | 'worksheet') ||
+          'alefbet',
+      };
+    case 'detective':
+      return { view: 'detective' };
+    case 'word_bridge':
+      return {
+        view: 'word_bridge',
+        track: cp.detail?.track as 'chumash' | 'everyday' | 'false_gender' | 'winter_holidays' | undefined,
+      };
+    case 'sentences':
+      return { view: 'sentences' };
+    case 'comprehension':
+      return {
+        view: 'comprehension',
+        passageId: cp.detail?.passageId,
+        filter: (cp.detail?.filter as 'all' | 'winter_nature' | 'holiday') || 'all',
+      };
+    case 'review_box':
+      return { view: 'review_box' };
+    default:
+      return { view: 'map' };
+  }
+}
+
+function routeToCheckpoint(r: ActiveGameRoute): StudentSessionCheckpoint {
+  const detail: Record<string, string | undefined> = {};
+  if (r.view === 'ulpan_hub' && r.activity) detail.activity = r.activity;
+  if (r.view === 'word_bridge' && r.track) detail.track = r.track;
+  if (r.view === 'comprehension') {
+    if (r.passageId) detail.passageId = r.passageId;
+    if (r.filter) detail.filter = r.filter;
+  }
+  return {
+    view: r.view,
+    detail,
+    savedAt: new Date().toISOString(),
+    labelHe: describeRouteLabelHe(r),
+  };
+}
+
 export function App() {
   const [db, setDb] = useState<AppDatabase>(() => loadDatabase());
-  const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
+  const [activeStudentId, setActiveStudentId] = useState<string | null>(() => {
+    const initialDb = loadDatabase();
+    const lastId = loadLastActiveStudentId();
+    return initialDb.students.some((s) => s.id === lastId) ? lastId : null;
+  });
   const [activeTeacherId, setActiveTeacherId] = useState<string | null>(null);
-  const [route, setRoute] = useState<ActiveGameRoute>({ view: 'map' });
+  const [route, setRoute] = useState<ActiveGameRoute>(() => {
+    const initialDb = loadDatabase();
+    const lastId = loadLastActiveStudentId();
+    const stu = initialDb.students.find((s) => s.id === lastId);
+    return checkpointToRoute(stu?.savedCheckpoint);
+  });
   const [rewardToast, setRewardToast] = useState<{ coins: number; text: string } | null>(null);
   const [previewHolidayOverride, setPreviewHolidayOverride] = useState<HolidayKey | null>(null);
+
+  // Teacher Full Inspection Mode
+  const [teacherInspectorMode, setTeacherInspectorMode] = useState(false);
+  const [teacherUnlockedAll, setTeacherUnlockedAll] = useState(false);
+  const [forcePlacementPreview, setForcePlacementPreview] = useState(false);
+
+  const exitDialogRef = useRef<HTMLDialogElement>(null);
+  const intentionalExitRef = useRef(false);
 
   const activeStudent = db.students.find((s) => s.id === activeStudentId) || null;
   const activeTeacher = db.teachers.find((t) => t.id === activeTeacherId) || null;
@@ -47,56 +167,323 @@ export function App() {
     setDb(saveDatabase(nextDb));
   };
 
+  // Continuous Auto-Save Checkpoint whenever student navigates or hides tab
+  useEffect(() => {
+    if (!activeStudentId || activeTeacherId) return;
+    const cp = routeToCheckpoint(route);
+    saveLastActiveStudentId(activeStudentId);
+    setDb((prev) => {
+      const target = prev.students.find((s) => s.id === activeStudentId);
+      if (!target) return prev;
+      if (
+        target.savedCheckpoint?.view === cp.view &&
+        JSON.stringify(target.savedCheckpoint?.detail || {}) === JSON.stringify(cp.detail || {})
+      ) {
+        return prev;
+      }
+      return saveStudentCheckpoint(prev, activeStudentId, cp);
+    });
+  }, [activeStudentId, activeTeacherId, route]);
+
+  // Browser Back button + close tab protection while in student session
+  useEffect(() => {
+    if (!activeStudentId || activeTeacherId || teacherInspectorMode) return;
+    if (typeof window === 'undefined') return;
+
+    intentionalExitRef.current = false;
+    window.history.pushState({ masaaGuard: true }, '');
+
+    const handlePopState = () => {
+      if (intentionalExitRef.current) return;
+      window.history.pushState({ masaaGuard: true }, '');
+      if (exitDialogRef.current && !exitDialogRef.current.open) {
+        exitDialogRef.current.showModal();
+      }
+    };
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (intentionalExitRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+
+    const handleVisibilitySave = () => {
+      saveLastActiveStudentId(activeStudentId);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handleVisibilitySave);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleVisibilitySave);
+    };
+  }, [activeStudentId, activeTeacherId, teacherInspectorMode]);
+
+  const navigateWithSave = (nextRoute: ActiveGameRoute) => {
+    stopSpeech();
+    setForcePlacementPreview(false);
+    setRewardToast(null);
+    setRoute(nextRoute);
+  };
+
   const handleStudentLogin = (stu: StudentProfile) => {
     stopSpeech();
     setActiveTeacherId(null);
+    setForcePlacementPreview(false);
     setActiveStudentId(stu.id);
-    setRoute({ view: 'map' });
-    setRewardToast(null);
+    saveLastActiveStudentId(stu.id);
+    const restoredRoute = checkpointToRoute(stu.savedCheckpoint);
+    setRoute(restoredRoute);
+    if (stu.savedCheckpoint && stu.savedCheckpoint.view !== 'map') {
+      setRewardToast({
+        coins: 0,
+        text: `ברוך השב! המשכנו אוטומטית מנקודת העצירה שלך: ${stu.savedCheckpoint.labelHe}`,
+      });
+    } else {
+      setRewardToast(null);
+    }
   };
 
   const handleTeacherLogin = (teacher: TeacherProfile) => {
     stopSpeech();
     setActiveStudentId(null);
+    saveLastActiveStudentId(null);
     setActiveTeacherId(teacher.id);
   };
 
-  const handleLogoutAll = () => {
+  const startInspectorMode = () => {
     stopSpeech();
+    setTeacherInspectorMode(true);
+    setTeacherUnlockedAll(true);
+    setActiveTeacherId(null);
+    setForcePlacementPreview(false);
+    if (!activeStudentId && db.students[0]) {
+      setActiveStudentId(db.students[0].id);
+    }
+    setRoute({ view: 'map' });
+  };
+
+  const performConfirmedLogout = () => {
+    stopSpeech();
+    intentionalExitRef.current = true;
+    if (activeStudentId) {
+      const next = saveStudentCheckpoint(db, activeStudentId, routeToCheckpoint(route));
+      setDb(next);
+    }
+    saveLastActiveStudentId(null);
+    if (exitDialogRef.current?.open) {
+      exitDialogRef.current.close();
+    }
     setActiveStudentId(null);
     setActiveTeacherId(null);
+    setTeacherInspectorMode(false);
+    setForcePlacementPreview(false);
     setRoute({ view: 'map' });
     setRewardToast(null);
+  };
+
+  const requestStudentExit = () => {
+    if (teacherInspectorMode) {
+      performConfirmedLogout();
+      return;
+    }
+    if (exitDialogRef.current && !exitDialogRef.current.open) {
+      exitDialogRef.current.showModal();
+    } else {
+      performConfirmedLogout();
+    }
+  };
+
+  const renderInspectorBar = () => {
+    if (!teacherInspectorMode) return null;
+    return (
+      <div
+        role="region"
+        aria-label="סרגל בדיקה מהירה למורה"
+        style={{
+          background: '#0F172A',
+          color: '#FFFFFF',
+          padding: '0.55rem 0.85rem',
+          borderBottom: '3px solid #F59E0B',
+          position: 'sticky',
+          top: 0,
+          zIndex: 50,
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '0.45rem',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontSize: '0.82rem',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+          <span className="pill-badge" style={{ background: '#F59E0B', color: '#0F172A', fontSize: '0.76rem' }}>
+            🔍 מצב בדיקה מלא למורה
+          </span>
+
+          {db.students.length > 0 && (
+            <select
+              aria-label="החלף תלמיד לבדיקה ללא סיסמה"
+              value={activeStudentId || db.students[0].id}
+              onChange={(e) => {
+                setActiveTeacherId(null);
+                setForcePlacementPreview(false);
+                setActiveStudentId(e.target.value);
+                setRoute({ view: 'map' });
+              }}
+              style={{
+                padding: '0.28rem 0.5rem',
+                borderRadius: 8,
+                background: '#1E293B',
+                color: '#FFFFFF',
+                border: '1px solid #475569',
+                fontSize: '0.8rem',
+              }}
+            >
+              {db.students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.frenchLiteracy === 'reads_french' ? 'קורא צר׳' : 'שמיעה בלבד'})
+                </option>
+              ))}
+            </select>
+          )}
+
+          {[
+            { lbl: 'מפת מסע', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'map' }); } },
+            { lbl: 'מבדק פתיחה', fn: () => { setActiveTeacherId(null); setForcePlacementPreview(true); } },
+            { lbl: 'חבורת רש״י', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'rashi_club' }); } },
+            { lbl: 'חנות ואווטאר', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'shop' }); } },
+            { lbl: 'פינת אולפן', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'ulpan_hub', activity: 'worksheet' }); } },
+            { lbl: 'בלש', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'detective' }); } },
+            { lbl: 'מילים', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'word_bridge', track: 'chumash' }); } },
+            { lbl: 'משפטים', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'sentences' }); } },
+            { lbl: 'סיפורים', fn: () => { setActiveTeacherId(null); navigateWithSave({ view: 'comprehension', filter: 'all' }); } },
+            { lbl: 'לוח מחנך', fn: () => { setForcePlacementPreview(false); setActiveTeacherId(db.teachers.find((t) => t.role === 'teacher')?.id || 'teacher-1'); } },
+            { lbl: 'לוח מורת אולפן', fn: () => { setForcePlacementPreview(false); setActiveTeacherId(db.teachers.find((t) => t.role === 'ulpan_teacher')?.id || 'teacher-ulpan-1'); } },
+          ].map((btn) => (
+            <button
+              key={btn.lbl}
+              type="button"
+              onClick={btn.fn}
+              style={{
+                background: '#1E293B',
+                color: '#F8FAFC',
+                border: '1px solid #475569',
+                borderRadius: 8,
+                padding: '0.25rem 0.55rem',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {btn.lbl}
+            </button>
+          ))}
+
+          {activeStudent && (
+            <button
+              type="button"
+              onClick={() => {
+                handleUpdateDb(
+                  updateStudent(db, activeStudent.id, (s) => ({
+                    ...s,
+                    effortCoins: s.effortCoins + 500,
+                    totalEffortPoints: s.totalEffortPoints + 500,
+                  }))
+                );
+              }}
+              style={{
+                background: '#065F46',
+                color: '#ECFDF5',
+                border: '1px solid #34D399',
+                borderRadius: 8,
+                padding: '0.25rem 0.55rem',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              +500 🪙 לבדיקה
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setTeacherUnlockedAll((v) => !v)}
+            style={{
+              background: teacherUnlockedAll ? '#4C1D95' : '#334155',
+              color: '#FFFFFF',
+              border: '1px solid #A78BFA',
+              borderRadius: 8,
+              padding: '0.25rem 0.55rem',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {teacherUnlockedAll ? '🔓 כל הפרקים פתוחים' : '🔒 פתח כל הפרקים'}
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={performConfirmedLogout}
+          style={{
+            background: '#991B1B',
+            color: '#FFFFFF',
+            border: 'none',
+            borderRadius: 8,
+            padding: '0.3rem 0.65rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            fontSize: '0.78rem',
+          }}
+        >
+          סגור מצב בדיקה
+        </button>
+      </div>
+    );
   };
 
   if (activeTeacher) {
     if (activeTeacher.role === 'ulpan_teacher') {
       return (
-        <UlpanDashboard
-          db={db}
-          ulpanTeacher={activeTeacher}
-          onUpdateDb={handleUpdateDb}
-          onLogout={handleLogoutAll}
-          onLaunchStudentBonusSession={(stu, activity) => {
-            stopSpeech();
-            setActiveTeacherId(null);
-            setActiveStudentId(stu.id);
-            setRoute({ view: 'ulpan_hub', activity: activity || 'alefbet' });
-            setRewardToast(null);
-          }}
-        />
+        <>
+          {renderInspectorBar()}
+          <UlpanDashboard
+            db={db}
+            ulpanTeacher={activeTeacher}
+            onUpdateDb={handleUpdateDb}
+            onLogout={performConfirmedLogout}
+            onEnterTeacherInspector={startInspectorMode}
+            onLaunchStudentBonusSession={(stu, activity) => {
+              stopSpeech();
+              setActiveTeacherId(null);
+              setForcePlacementPreview(false);
+              setActiveStudentId(stu.id);
+              setRoute({ view: 'ulpan_hub', activity: activity || 'alefbet' });
+              setRewardToast(null);
+            }}
+          />
+        </>
       );
     }
     return (
-      <TeacherDashboard
-        db={db}
-        teacher={activeTeacher}
-        previewHolidayOverride={previewHolidayOverride}
-        onSetPreviewHoliday={setPreviewHolidayOverride}
-        onUpdateDb={handleUpdateDb}
-        onLogout={handleLogoutAll}
-        onPreviewStudentMode={(stu) => handleStudentLogin(stu)}
-      />
+      <>
+        {renderInspectorBar()}
+        <TeacherDashboard
+          db={db}
+          teacher={activeTeacher}
+          previewHolidayOverride={previewHolidayOverride}
+          onSetPreviewHoliday={setPreviewHolidayOverride}
+          onUpdateDb={handleUpdateDb}
+          onLogout={performConfirmedLogout}
+          onEnterTeacherInspector={startInspectorMode}
+          onPreviewStudentMode={(stu) => handleStudentLogin(stu)}
+        />
+      </>
     );
   }
 
@@ -107,40 +494,47 @@ export function App() {
         onUpdateDb={handleUpdateDb}
         onStudentLogin={handleStudentLogin}
         onTeacherLogin={handleTeacherLogin}
+        onEnterTeacherInspector={startInspectorMode}
       />
     );
   }
 
-  if (!activeStudent.placementCompleted && route.view !== 'ulpan_hub') {
+  if ((!activeStudent.placementCompleted || forcePlacementPreview) && route.view !== 'ulpan_hub') {
     return (
-      <PlacementQuest
-        student={activeStudent}
-        onComplete={(res) => {
-          const next = updateStudent(db, activeStudent.id, (s) => ({
-            ...s,
-            placementCompleted: true,
-            mastery: res.mastery,
-            currentStation: res.station,
-            frenchLiteracy: res.frenchLiteracy,
-            ulpanStage: res.ulpanStage,
-            inUlpan: res.inUlpan,
-            ulpanGroupId:
-              s.ulpanGroupId ||
-              (res.ulpanStage === 'pre_reader'
-                ? 'grp-alefbet'
-                : res.ulpanStage === 'technical_reader'
-                  ? 'grp-tech'
-                  : undefined),
-          }));
-          handleUpdateDb(next);
-          if (res.ulpanStage === 'pre_reader' || res.ulpanStage === 'technical_reader') {
-            setRoute({
-              view: 'ulpan_hub',
-              activity: res.ulpanStage === 'technical_reader' ? 'meaning_bridge' : 'alefbet',
-            });
-          }
-        }}
-      />
+      <>
+        {renderInspectorBar()}
+        <PlacementQuest
+          student={activeStudent}
+          onComplete={(res) => {
+            const next = updateStudent(db, activeStudent.id, (s) => ({
+              ...s,
+              placementCompleted: true,
+              mastery: res.mastery,
+              currentStation: res.station,
+              frenchLiteracy: res.frenchLiteracy,
+              ulpanStage: res.ulpanStage,
+              inUlpan: res.inUlpan,
+              ulpanGroupId:
+                s.ulpanGroupId ||
+                (res.ulpanStage === 'pre_reader'
+                  ? 'grp-alefbet'
+                  : res.ulpanStage === 'technical_reader'
+                    ? 'grp-tech'
+                    : undefined),
+            }));
+            handleUpdateDb(next);
+            setForcePlacementPreview(false);
+            if (res.ulpanStage === 'pre_reader' || res.ulpanStage === 'technical_reader') {
+              setRoute({
+                view: 'ulpan_hub',
+                activity: res.ulpanStage === 'technical_reader' ? 'meaning_bridge' : 'alefbet',
+              });
+            } else {
+              setRoute({ view: 'map' });
+            }
+          }}
+        />
+      </>
     );
   }
 
@@ -163,6 +557,7 @@ export function App() {
     isMistakeFix?: boolean;
     assignmentId?: string;
     completedUlpanBonusId?: string;
+    completedWorksheetId?: string;
   }) => {
     const { db: afterOutcome, coinsEarned, breakdownHe } = recordPracticeResult(db, activeStudent.id, params);
     let finalDb = afterOutcome;
@@ -209,6 +604,10 @@ export function App() {
         return { ...s, effortCoins: s.effortCoins - item.cost, powerUps: nextPwr };
       }
       const av = { ...s.avatar };
+      if (item.slot === 'baseAvatar') av.baseAvatarId = item.value as BaseAvatarId;
+      if (item.slot === 'hat') av.hat = item.value as WearableHatId;
+      if (item.slot === 'sunglasses') av.sunglasses = item.value as WearableSunglassesId;
+      if (item.slot === 'scarf') av.scarf = item.value as WearableScarfId;
       if (item.slot === 'kippah') av.kippah = item.value as AvatarConfig['kippah'];
       if (item.slot === 'hair') av.hairStyle = item.value as AvatarConfig['hairStyle'];
       if (item.slot === 'peyot') av.peyot = item.value as AvatarConfig['peyot'];
@@ -266,18 +665,29 @@ export function App() {
   };
 
   const classVouchers = db.teacherVouchers.filter((v) => v.classId === activeStudent.classId);
+  const showUlpanNav = activeStudent.inUlpan || activeStudent.ulpanStage !== 'none';
 
   return (
     <div className={`app-shell ${activeStudent.ageSkin === 'young' ? 'age-young' : 'age-older'}`}>
+      {renderInspectorBar()}
+
       {/* Top Bar */}
-      <header className="app-topbar">
+      <header className="app-topbar" style={{ top: teacherInspectorMode ? 44 : 0 }}>
         <div className="app-topbar-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <HoopoeMascot size={38} animate={false} />
             <div>
               <strong style={{ fontSize: '1.05rem', color: 'var(--teal-dark)' }}>מסע בארץ לשון הקודש</strong>
+              <span
+                className="pill-badge"
+                style={{ background: '#DCFCE7', color: '#166534', marginRight: 8, fontSize: '0.7rem' }}
+                title="כל התקדמות נשמרת אוטומטית על המכשיר"
+              >
+                <CheckCircle2 size={12} aria-hidden="true" />
+                נשמר אוטומטית
+              </span>
               {previewHolidayOverride && (
-                <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', marginRight: 8, fontSize: '0.72rem' }}>
+                <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', marginRight: 6, fontSize: '0.72rem' }}>
                   תצוגה מקדימה לחג
                 </span>
               )}
@@ -290,9 +700,9 @@ export function App() {
             <span className="pill-badge" style={{ background: '#FFFBEB', color: '#B45309', border: '1px solid #FCD34D' }}>
               🪙 {activeStudent.effortCoins}
             </span>
-            <button type="button" className="btn-soft" onClick={handleLogoutAll} style={{ padding: '0.35rem 0.8rem', fontSize: '0.86rem' }}>
+            <button type="button" className="btn-soft" onClick={requestStudentExit} style={{ padding: '0.35rem 0.8rem', fontSize: '0.86rem' }}>
               <LogOut size={15} aria-hidden="true" />
-              החלף תלמיד
+              שמור וצא
             </button>
           </div>
         </div>
@@ -306,16 +716,25 @@ export function App() {
             type="button"
             className={route.view === 'map' ? 'btn-primary' : 'btn-soft'}
             style={{ justifyContent: 'flex-start' }}
-            onClick={() => { stopSpeech(); setRoute({ view: 'map' }); }}
+            onClick={() => navigateWithSave({ view: 'map' })}
           >
             <Compass size={18} aria-hidden="true" />
             מַפַּת הַמַּסָּע
           </button>
           <button
             type="button"
+            className={route.view === 'rashi_club' ? 'btn-gold' : 'btn-soft'}
+            style={{ justifyContent: 'flex-start' }}
+            onClick={() => navigateWithSave({ view: 'rashi_club' })}
+          >
+            <Sparkles size={18} aria-hidden="true" />
+            חֲבוּרַת רַשִׁ״י וְהַקְּלָפִים
+          </button>
+          <button
+            type="button"
             className={route.view === 'comprehension' ? 'btn-primary' : 'btn-soft'}
             style={{ justifyContent: 'flex-start' }}
-            onClick={() => { stopSpeech(); setRoute({ view: 'comprehension', filter: 'all' }); }}
+            onClick={() => navigateWithSave({ view: 'comprehension', filter: 'all' })}
           >
             <BookOpen size={18} aria-hidden="true" />
             סִפְרִיַּת הַסִּפּוּרִים
@@ -324,7 +743,7 @@ export function App() {
             type="button"
             className={route.view === 'shop' ? 'btn-primary' : 'btn-soft'}
             style={{ justifyContent: 'flex-start' }}
-            onClick={() => { stopSpeech(); setRoute({ view: 'shop' }); }}
+            onClick={() => navigateWithSave({ view: 'shop' })}
           >
             <ShoppingBag size={18} aria-hidden="true" />
             חֲנוּת וְאָוָוטָאר
@@ -333,12 +752,12 @@ export function App() {
             type="button"
             className={route.view === 'review_box' ? 'btn-primary' : 'btn-soft'}
             style={{ justifyContent: 'flex-start' }}
-            onClick={() => { stopSpeech(); setRoute({ view: 'review_box' }); }}
+            onClick={() => navigateWithSave({ view: 'review_box' })}
           >
             <Sparkles size={18} aria-hidden="true" />
             תֵּיבַת הַתִּקּוּנִים ({activeStudent.errorLog.filter((e) => !e.resolved).length})
           </button>
-          {(activeStudent.inUlpan || activeStudent.ulpanStage !== 'none') && (
+          {showUlpanNav && (
             <button
               type="button"
               className={route.view === 'ulpan_hub' ? 'btn-primary' : 'btn-soft'}
@@ -348,13 +767,12 @@ export function App() {
                 color: route.view === 'ulpan_hub' ? undefined : '#9D174D',
                 borderColor: route.view === 'ulpan_hub' ? undefined : '#FBCFE8',
               }}
-              onClick={() => {
-                stopSpeech();
-                setRoute({
+              onClick={() =>
+                navigateWithSave({
                   view: 'ulpan_hub',
                   activity: activeStudent.ulpanStage === 'technical_reader' ? 'meaning_bridge' : 'alefbet',
-                });
-              }}
+                })
+              }
             >
               <BookOpenCheck size={18} aria-hidden="true" />
               פִּינַת הָאוּלְפָּן (בּוֹנוּס)
@@ -368,6 +786,7 @@ export function App() {
             onClick={() => {
               stopSpeech();
               setActiveStudentId(null);
+              saveLastActiveStudentId(null);
               setActiveTeacherId(db.teachers[0]?.id || 'teacher-1');
             }}
           >
@@ -406,16 +825,45 @@ export function App() {
               student={activeStudent}
               classroom={activeClassroom}
               assignments={db.assignments}
+              storyConfig={db.storyConfig}
               previewHolidayOverride={previewHolidayOverride}
-              onNavigate={(r) => { setRewardToast(null); setRoute(r); }}
+              onNavigate={(r) => navigateWithSave(r)}
               onPassGateChallenge={handlePassGateChallenge}
+            />
+          )}
+
+          {route.view === 'rashi_club' && (
+            <RashiClubAndSaga
+              student={activeStudent}
+              storyConfig={db.storyConfig}
+              teacherUnlockedAll={teacherUnlockedAll}
+              onBack={() => navigateWithSave({ view: 'map' })}
+              onBuyHero={(heroId: RashiHeroId, cost: number) => {
+                handleUpdateDb(unlockRashiHero(db, activeStudent.id, heroId, cost));
+              }}
+              onSelectCampaign={(cid: SagaCampaignId) => {
+                handleUpdateDb(
+                  updateStudent(db, activeStudent.id, (s) => ({
+                    ...s,
+                    storyProgress: { ...s.storyProgress, activeCampaignId: cid },
+                  }))
+                );
+              }}
+              onCompleteEpisode={(res) => {
+                const nextDb = completeStoryEpisode(db, activeStudent.id, res);
+                handleUpdateDb(nextDb);
+                setRewardToast({
+                  coins: res.rewardCoins,
+                  text: `כל הכבוד! אספת רמז חדש (${res.clueTitleHe}) וזכית ב-${res.rewardCoins} מטבעות!`,
+                });
+              }}
             />
           )}
 
           {route.view === 'detective' && (
             <ReadingDetectiveGame
               student={activeStudent}
-              onExit={() => setRoute({ view: 'map' })}
+              onExit={() => navigateWithSave({ view: 'map' })}
               onFinishRound={(res) =>
                 completeRoundAndCelebrate({
                   axis: 'decoding',
@@ -433,7 +881,7 @@ export function App() {
               classroom={activeClassroom}
               initialTrack={route.track}
               assignment={route.assignment}
-              onExit={() => setRoute({ view: 'map' })}
+              onExit={() => navigateWithSave({ view: 'map' })}
               onFinishRound={(res) =>
                 completeRoundAndCelebrate({
                   axis: 'vocabulary',
@@ -449,7 +897,7 @@ export function App() {
           {route.view === 'sentences' && (
             <SentenceArchitectGame
               student={activeStudent}
-              onExit={() => setRoute({ view: 'map' })}
+              onExit={() => navigateWithSave({ view: 'map' })}
               onFinishRound={(res) =>
                 completeRoundAndCelebrate({
                   axis: 'expression',
@@ -467,7 +915,7 @@ export function App() {
               initialPassageId={route.passageId}
               initialFilter={route.filter}
               assignment={route.assignment}
-              onExit={() => setRoute({ view: 'map' })}
+              onExit={() => navigateWithSave({ view: 'map' })}
               onFinishPassage={(res) =>
                 completeRoundAndCelebrate({
                   axis: 'comprehension',
@@ -485,7 +933,7 @@ export function App() {
           {route.view === 'review_box' && (
             <MistakeReviewBox
               student={activeStudent}
-              onExit={() => setRoute({ view: 'map' })}
+              onExit={() => navigateWithSave({ view: 'map' })}
               onResolveMistakes={(resolvedIds, acc) =>
                 completeRoundAndCelebrate({
                   axis: 'decoding',
@@ -502,10 +950,11 @@ export function App() {
             <ShopAndAvatar
               student={activeStudent}
               vouchers={classVouchers}
-              onBack={() => setRoute({ view: 'map' })}
+              onBack={() => navigateWithSave({ view: 'map' })}
               onUpdateAvatarFree={handleUpdateAvatarFree}
               onBuyItem={handleBuyItem}
               onRedeemVoucher={handleRedeemVoucher}
+              onOpenRashiAlbum={() => navigateWithSave({ view: 'rashi_club' })}
             />
           )}
 
@@ -513,8 +962,9 @@ export function App() {
             <UlpanBonusHub
               student={activeStudent}
               ulpanBonuses={db.ulpanBonuses || []}
+              ulpanWorksheets={db.ulpanWorksheets || []}
               initialActivity={route.activity}
-              onExit={() => setRoute({ view: 'map' })}
+              onExit={() => navigateWithSave({ view: 'map' })}
               onCompleteActivity={(res) =>
                 completeRoundAndCelebrate({
                   axis:
@@ -526,6 +976,7 @@ export function App() {
                   accuracyPercent: res.accuracyPercent,
                   itemLevel: 1,
                   completedUlpanBonusId: res.bonusId,
+                  completedWorksheetId: res.worksheetPackId,
                 })
               }
             />
@@ -533,41 +984,91 @@ export function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation (always single row, <= 5 crisp buttons) */}
       <nav className="mobile-bottom-nav" aria-label="ניווט מהיר בנייד">
-        <button type="button" className={`nav-tab-btn ${route.view === 'map' ? 'active' : ''}`} onClick={() => { stopSpeech(); setRoute({ view: 'map' }); }}>
+        <button type="button" className={`nav-tab-btn ${route.view === 'map' ? 'active' : ''}`} onClick={() => navigateWithSave({ view: 'map' })}>
           <Compass size={20} aria-hidden="true" />
           <span>המסע</span>
         </button>
-        {(activeStudent.inUlpan || activeStudent.ulpanStage !== 'none') && (
+        <button type="button" className={`nav-tab-btn ${route.view === 'rashi_club' ? 'active' : ''}`} onClick={() => navigateWithSave({ view: 'rashi_club' })}>
+          <Sparkles size={20} aria-hidden="true" />
+          <span>רש״י</span>
+        </button>
+        <button type="button" className={`nav-tab-btn ${route.view === 'comprehension' ? 'active' : ''}`} onClick={() => navigateWithSave({ view: 'comprehension', filter: 'all' })}>
+          <BookOpen size={20} aria-hidden="true" />
+          <span>סיפורים</span>
+        </button>
+        <button type="button" className={`nav-tab-btn ${route.view === 'shop' ? 'active' : ''}`} onClick={() => navigateWithSave({ view: 'shop' })}>
+          <ShoppingBag size={20} aria-hidden="true" />
+          <span>חנות</span>
+        </button>
+        {showUlpanNav ? (
           <button
             type="button"
             className={`nav-tab-btn ${route.view === 'ulpan_hub' ? 'active' : ''}`}
-            onClick={() => {
-              stopSpeech();
-              setRoute({
+            onClick={() =>
+              navigateWithSave({
                 view: 'ulpan_hub',
                 activity: activeStudent.ulpanStage === 'technical_reader' ? 'meaning_bridge' : 'alefbet',
-              });
-            }}
+              })
+            }
           >
             <BookOpenCheck size={20} aria-hidden="true" />
             <span>אולפן</span>
           </button>
+        ) : (
+          <button type="button" className={`nav-tab-btn ${route.view === 'review_box' ? 'active' : ''}`} onClick={() => navigateWithSave({ view: 'review_box' })}>
+            <Sparkles size={20} aria-hidden="true" />
+            <span>תיקונים</span>
+          </button>
         )}
-        <button type="button" className={`nav-tab-btn ${route.view === 'comprehension' ? 'active' : ''}`} onClick={() => { stopSpeech(); setRoute({ view: 'comprehension', filter: 'all' }); }}>
-          <BookOpen size={20} aria-hidden="true" />
-          <span>סיפורים</span>
-        </button>
-        <button type="button" className={`nav-tab-btn ${route.view === 'shop' ? 'active' : ''}`} onClick={() => { stopSpeech(); setRoute({ view: 'shop' }); }}>
-          <ShoppingBag size={20} aria-hidden="true" />
-          <span>חנות</span>
-        </button>
-        <button type="button" className={`nav-tab-btn ${route.view === 'review_box' ? 'active' : ''}`} onClick={() => { stopSpeech(); setRoute({ view: 'review_box' }); }}>
-          <Sparkles size={20} aria-hidden="true" />
-          <span>תיקונים</span>
-        </button>
       </nav>
+
+      {/* Bilingual Safe Auto-Save & Exit Confirmation Dialog */}
+      <dialog ref={exitDialogRef} aria-labelledby="exit-dialog-title">
+        <div style={{ padding: '1.5rem', textAlign: 'center' }}>
+          <HoopoeMascot size={74} mood="encouraging" />
+          <h2 id="exit-dialog-title" className="nikud-text" style={{ fontSize: '1.35rem', color: 'var(--teal-dark)', marginTop: '0.6rem' }}>
+            הַאִם אַתָּה בָּטוּחַ שֶׁבָּרְצוֹנְךָ לָצֵאת מֵהָאֲפְּלִיקַצְיָה?
+          </h2>
+          <p className="nikud-text" style={{ color: 'var(--text-muted)', margin: '0.5rem 0 0.85rem', lineHeight: 1.55 }}>
+            כָּל מָה שֶׁעָשִׂיתָ נִשְׁמַר אוֹטוֹמָטִית! כְּשֶׁתִּכָּנֵס שׁוּב תַּחְזֹר בְּדִיּוּק לְאוֹתָהּ נְקֻדָּה ({describeRouteLabelHe(route)}).
+          </p>
+
+          <div style={{ marginBottom: '1.1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+            {activeStudent.frenchLiteracy === 'reads_french' && (
+              <p dir="ltr" style={{ margin: 0, fontSize: '0.88rem', color: '#0369A1', fontWeight: 600, background: '#F0F9FF', padding: '0.6rem 0.85rem', borderRadius: 12 }}>
+                🇫🇷 Veux-tu vraiment quitter l’application ? Tout ton travail est enregistré automatiquement et tu reprendras au même endroit.
+              </p>
+            )}
+            <button
+              type="button"
+              className="btn-soft"
+              onClick={() => void playFrenchAudio('exit_confirm_fr', activeStudent.audioPrefs)}
+            >
+              <Volume2 size={16} aria-hidden="true" />
+              🇫🇷 שמע הסבר יציאה בצרפתית
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => exitDialogRef.current?.close()}
+            >
+              הִשָּׁאֵר וְהַמְשֵׁךְ לְתַרְגֵּל
+            </button>
+            <button
+              type="button"
+              className="btn-gold"
+              onClick={performConfirmedLogout}
+            >
+              💾 שְׁמוֹר וְצֵא
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }

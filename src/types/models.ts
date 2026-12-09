@@ -31,6 +31,64 @@ export type HolidayKey =
   | 'yom_haatzmaut'
   | 'shavuot';
 
+export type RashiHeroId =
+  | 'rashi-dani'
+  | 'rashi-yosef'
+  | 'rashi-yehuda'
+  | 'rashi-shmuel'
+  | 'rashi-ariel'
+  | 'rashi-eitan';
+
+export type SagaCampaignId = 'saga-genizah' | 'saga-hoopoe';
+export type StoryPacingMode = 'multi_month' | 'teacher_unlocked';
+
+export interface StoryConfig {
+  activeCampaigns: SagaCampaignId[];
+  pacingMode: StoryPacingMode;
+  seasonNumber: number;
+}
+
+export interface StudentStoryProgress {
+  ownedHeroIds: RashiHeroId[];
+  completedEpisodeIds: string[];
+  collectedClues: string[];
+  activeCampaignId: SagaCampaignId;
+}
+
+export interface StudentSessionCheckpoint {
+  view: string;
+  detail?: Record<string, string | undefined>;
+  savedAt: string;
+  labelHe: string;
+}
+
+export interface WorksheetVocabEntry {
+  id: string;
+  wordNikud: string;
+  wordPlain: string;
+  meaningHe: string;
+  meaningFr?: string;
+  emoji: string;
+  similarWords: string[];
+  sampleSentenceHe: string;
+}
+
+export interface UlpanWorksheetPack {
+  id: string;
+  ulpanTeacherId: string;
+  title: string;
+  workbookContext: string;
+  targetType: 'group' | 'student' | 'all_ulpan';
+  targetId: string;
+  sourceFileName?: string;
+  previewImageDataUrl?: string;
+  rawExtractedText: string;
+  detectedLetters: string[];
+  items: WorksheetVocabEntry[];
+  createdAt: string;
+  completedByStudentIds: string[];
+}
+
 export interface School {
   id: string;
   name: string;
@@ -48,6 +106,7 @@ export interface Classroom {
   chumash: ChumashName;
   teacherId: string;
   enabled: boolean;
+  storyConfig?: StoryConfig;
 }
 
 export interface TeacherProfile {
@@ -91,6 +150,11 @@ export interface UlpanCoordinationNote {
   workbookTopic?: string;
 }
 
+export type BaseAvatarId = 'base-1' | 'base-2' | 'base-3' | 'base-4' | 'base-5' | 'base-6';
+export type WearableHatId = 'none' | 'hat-tembel' | 'hat-explorer' | 'hat-winter';
+export type WearableSunglassesId = 'none' | 'shades-aviator' | 'shades-sport' | 'shades-round';
+export type WearableScarfId = 'none' | 'scarf-blue' | 'scarf-gold' | 'scarf-forest';
+
 export type KippahType =
   | 'seruga-blue'
   | 'seruga-gold'
@@ -109,6 +173,10 @@ export type RoomTheme = 'jerusalem-window' | 'galilee-window' | 'mediterranean-w
 
 export interface AvatarConfig {
   gender: Gender;
+  baseAvatarId: BaseAvatarId;
+  hat: WearableHatId;
+  sunglasses: WearableSunglassesId;
+  scarf: WearableScarfId;
   skinTone: '#F6D2B5' | '#E5B48C' | '#C88E63' | '#8D5B3C';
   hairColor: '#1E1B18' | '#4A3222' | '#7C4F2B' | '#B88340';
   hairStyle: HairStyle;
@@ -155,7 +223,7 @@ export interface VoucherRedemption {
 
 export interface AudioPrefs {
   voiceTone: 'clear' | 'warm';
-  voicePack?: 'default' | 'male' | 'female'; // Ready for multi-voice studio packs
+  voicePack?: 'default' | 'male' | 'female';
   speed: 0.82 | 0.95 | 1.12;
   quietMode: boolean;
 }
@@ -167,6 +235,7 @@ export interface StudentProfile {
   gender: Gender;
   pinHash: string;
   pinType: 'digits' | 'symbols';
+  pinPlain?: string; // Stored only in Demo Mode for quick teacher inspection; wiped in production launch
   ageSkin: AgeSkin;
   frenchLiteracy: FrenchLiteracy;
   ulpanStage: UlpanStage;
@@ -194,6 +263,8 @@ export interface StudentProfile {
   audioPrefs: AudioPrefs;
   vouchersRedeemed: VoucherRedemption[];
   recentActivityDates: string[];
+  storyProgress: StudentStoryProgress;
+  savedCheckpoint?: StudentSessionCheckpoint;
 }
 
 export interface CustomWordItem {
@@ -263,6 +334,8 @@ export interface AppDatabase {
   ulpanGroups: UlpanGroup[];
   ulpanBonuses: UlpanBonusAssignment[];
   coordinationNotes: UlpanCoordinationNote[];
+  ulpanWorksheets: UlpanWorksheetPack[];
+  storyConfig: StoryConfig;
 }
 
 // Phase-2 AI interface ready without any breaking changes

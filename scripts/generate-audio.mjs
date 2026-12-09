@@ -208,8 +208,35 @@ async function main() {
     addFrench(mb.id, mb.speechFr);
   }
 
-  // Placement spoken French check prompt
+  // Placement spoken French check & non-spoiler question prompts + exit confirmation
   addFrench('pq_intro_fr', 'Est-ce que tu sais lire le français, ou est-ce que tu le comprends surtout à l’oral ?');
+  addFrench('pq_basic_fr', 'Lis les trois mots écrits en hébreu et choisis celui qui correspond à l’image de la maison.');
+  addFrench('pq_q1_fr', 'Choisis le mot hébreu écrit qui désigne la boisson blanche du matin.');
+  addFrench('pq_q2_fr', 'Lequel de ces mots écrits en hébreu signifie de l’intérieur de la classe ?');
+  addFrench('pq_q3_fr', 'Dans quoi écrivent les élèves en classe ? Lis et choisis le bon mot.');
+  addFrench('pq_q4_fr', 'Choisis la phrase écrite avec le bon accord pour le mot soleil en hébreu.');
+  addFrench('pq_q5_fr', 'Lis le court texte hébreu et indique pourquoi on remercie pour la pluie.');
+  addFrench('pq_q6_fr', 'Lis la phrase sur les cigognes et choisis l’avantage du vol plané.');
+  addFrench('pq_q7_fr', 'Laquelle de ces phrases écrites en hébreu est correctement formulée ?');
+  addFrench('pq_q8_fr', 'Comment dit-on naturellement en hébreu qu’on prend le bus le matin ?');
+  addFrench(
+    'exit_confirm_fr',
+    'Veux-tu vraiment quitter l’application ? Ne t’inquiète pas, tout ton travail est enregistré automatiquement et tu reprendras exactement au même endroit.'
+  );
+
+  // Rashi Club Hero Card Intros (Hebrew + French)
+  const rashiHeroTracks = [
+    { id: 'rashi-dani', he: 'דָּנִי הַבַּלָּשׁ. בְּכָל מִלָּה מִסְתַּתֵּר סוֹד — בּוֹאוּ נִמְצָא אוֹתוֹ!', fr: 'Dans chaque mot se cache un secret — trouvons-le ensemble !' },
+    { id: 'rashi-yosef', he: 'יוֹסֵף הַנַּגָּן. כְּשֶׁשָּׁרִים בְּשִׂמְחָה, הָעִבְרִית נִכְנֶסֶת לַלֵּב!', fr: 'Quand on chante avec joie, l’hébreu reste gravé dans le cœur !' },
+    { id: 'rashi-yehuda', he: 'יְהוּדָה הַסַּיָּר. עִם מַצְפֵּן טוֹב וְעִבְרִית בְּרוּרָה לֹא הוֹלְכִים לְאִבּוּד!', fr: 'Avec une bonne boussole et un bel hébreu, on ne se perd jamais !' },
+    { id: 'rashi-shmuel', he: 'שְׁמוּאֵל הַסּוֹפֵר. אוֹת אַחַת שֶׁל תּוֹרָה מְאִירָה אֶת כָּל הַיּוֹם!', fr: 'Une seule lettre de Torah illumine toute la journée !' },
+    { id: 'rashi-ariel', he: 'אֲרִיאֵל הַמַּמְצִיא. כְּשֶׁמְּחַבְּרִים מִלָּה לְמִלָּה בְּדִיּוּק — הַמְּכוֹנָה עוֹבֶדֶת!', fr: 'Quand chaque mot est à sa place, toute la phrase s’allume !' },
+    { id: 'rashi-eitan', he: 'אֵיתָן שׁוֹמֵר הַגְּנִיזָה. יַחַד, כָּל חֲבוּרַת רַשִׁ״י פּוֹתֶרֶת כָּל תַּעֲלוּמָה!', fr: 'Ensemble, le club Rashi résout même les plus grands mystères !' },
+  ];
+  for (const h of rashiHeroTracks) {
+    addItem(h.id, h.he);
+    addFrench(h.id, h.fr);
+  }
 
   console.log(`Starting Hebrew + French TTS MP3 generation for ${tasks.length} tracks...`);
   const summary = await runPool(tasks, 4);

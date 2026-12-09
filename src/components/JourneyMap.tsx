@@ -13,10 +13,12 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { Classroom, HolidayKey, StudentProfile, TeacherAssignment } from '../types/models';
+import type { Classroom, HolidayKey, StoryConfig, StudentProfile, TeacherAssignment } from '../types/models';
 import { STATION_META } from '../data/i18nGender';
+import { RASHI_HEROES, SAGA_CAMPAIGNS } from '../data/rashiSagaBank';
 import { getActiveHolidayPrep, getHebrewDayInfo } from '../services/hebrewCalendar';
 import { isReadyForGateChallenge } from '../services/adaptiveEngine';
+import { resolvePublicUrl } from '../services/speechEngine';
 import { HoopoeMascot } from './HoopoeMascot';
 import { ToraniAvatar } from './ToraniAvatar';
 
@@ -28,12 +30,14 @@ export type ActiveGameRoute =
   | { view: 'comprehension'; passageId?: string; filter?: 'all' | 'winter_nature' | 'holiday'; assignment?: TeacherAssignment }
   | { view: 'review_box' }
   | { view: 'shop' }
-  | { view: 'ulpan_hub'; activity?: 'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge' };
+  | { view: 'rashi_club' }
+  | { view: 'ulpan_hub'; activity?: 'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge' | 'worksheet' };
 
 interface JourneyMapProps {
   student: StudentProfile;
   classroom?: Classroom;
   assignments: TeacherAssignment[];
+  storyConfig?: StoryConfig;
   previewHolidayOverride: HolidayKey | null;
   onNavigate: (route: ActiveGameRoute) => void;
   onPassGateChallenge: () => void;
@@ -43,6 +47,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
   student,
   classroom,
   assignments,
+  storyConfig = { activeCampaigns: ['saga-genizah'], pacingMode: 'multi_month', seasonNumber: 1 },
   previewHolidayOverride,
   onNavigate,
   onPassGateChallenge,
@@ -170,6 +175,62 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
           />
         </div>
       </section>
+
+      {/* Featured Rashi Club & Multi-Month Animated Comic Saga */}
+      {(() => {
+        const ownedCount = student.storyProgress?.ownedHeroIds?.length || 1;
+        const doneCount = student.storyProgress?.completedEpisodeIds?.length || 0;
+        const activeCamp = SAGA_CAMPAIGNS[storyConfig.activeCampaigns[0] || 'saga-genizah'];
+        const firstHero = RASHI_HEROES[0];
+        return (
+          <section
+            className="game-card"
+            style={{
+              background: 'linear-gradient(135deg, #FFF7ED 0%, #EDE9FE 100%)',
+              borderColor: '#C4B5FD',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '1rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flex: 1, minWidth: 240 }}>
+              <div
+                style={{
+                  width: 70,
+                  height: 92,
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  border: `2.5px solid ${firstHero.accentHex}`,
+                  flexShrink: 0,
+                  boxShadow: '0 6px 16px rgba(15, 23, 42, 0.16)',
+                }}
+              >
+                <img
+                  src={resolvePublicUrl(firstHero.portraitPath)}
+                  alt={firstHero.nameNikud}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              </div>
+              <div>
+                <div className="pill-badge" style={{ background: '#DDD6FE', color: '#4C1D95', marginBottom: '0.3rem' }}>
+                  🃏 חבורת רש״י • עונה {storyConfig.seasonNumber} • {ownedCount}/6 קלפים • {doneCount} פרקים הושלמו
+                </div>
+                <h2 className="nikud-text" style={{ fontSize: '1.2rem', color: '#4C1D95' }}>
+                  {activeCamp.titleNikud}
+                </h2>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                  אסוף קלפים במטבעות הלמידה, צא לעלילות קומיקס מונפשות במקביל וגלה רמזים בעברית!
+                </p>
+              </div>
+            </div>
+            <button type="button" className="btn-gold" onClick={() => onNavigate({ view: 'rashi_club' })}>
+              לְחֲבוּרַת רַשִׁ״י וְהַקְּלָפִים ←
+            </button>
+          </section>
+        );
+      })()}
 
       {/* Featured Ulpan Bonus Banner (Prominent for Ulpan students, available to all) */}
       <section

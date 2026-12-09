@@ -1,4 +1,11 @@
 /**
+ * הסרת סימני ניקוד וטעמים ממחרוזת עברית
+ */
+export function stripNikud(input: string): string {
+  return input.replace(/[\u0591-\u05C7]/g, '');
+}
+
+/**
  * פיצול פסקה למשפטים אמיתיים מבלי לפרק שורשים כמו ש.מ.ר או קיצורים.
  */
 export function splitSentences(paragraph: string): string[] {

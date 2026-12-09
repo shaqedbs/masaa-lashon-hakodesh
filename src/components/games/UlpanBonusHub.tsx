@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpenCheck, CheckCircle2, Sparkles, Volume2, XCircle } from 'lucide-react';
-import type { StudentProfile, UlpanBonusAssignment } from '../../types/models';
+import type { StudentProfile, UlpanBonusAssignment, UlpanWorksheetPack } from '../../types/models';
 import {
   ULPAN_ALEFBET,
   ULPAN_MEANING_BRIDGE,
@@ -14,13 +14,15 @@ import { FrenchSupportPill } from '../FrenchSupportPill';
 interface UlpanBonusHubProps {
   student: StudentProfile;
   ulpanBonuses: UlpanBonusAssignment[];
-  initialActivity?: 'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge';
+  ulpanWorksheets?: UlpanWorksheetPack[];
+  initialActivity?: 'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge' | 'worksheet';
   initialFocusGroup?: number;
   onExit: () => void;
   onCompleteActivity: (result: {
     activityKind: 'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge';
     accuracyPercent: number;
     bonusId?: string;
+    worksheetPackId?: string;
   }) => void;
 }
 
@@ -36,6 +38,7 @@ function shuffle<T>(arr: T[]): T[] {
 export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
   student,
   ulpanBonuses,
+  ulpanWorksheets = [],
   initialActivity,
   initialFocusGroup,
   onExit,
@@ -45,7 +48,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
     initialActivity ||
     (student.ulpanStage === 'technical_reader' ? 'meaning_bridge' : 'alefbet');
 
-  const [activity, setActivity] = useState<'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge'>(defaultTab);
+  const [activity, setActivity] = useState<'alefbet' | 'nikkud' | 'survival' | 'meaning_bridge' | 'worksheet'>(defaultTab);
   const [activeBonusId, setActiveBonusId] = useState<string | undefined>(undefined);
 
   // AlefBet state
@@ -70,6 +73,25 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
   const [mbIdx, setMbIdx] = useState(0);
   const [mbPicked, setMbPicked] = useState<number | null>(null);
   const [mbScore, setMbScore] = useState(0);
+
+  // Worksheet auto-generated game state
+  const myWorksheets = useMemo(
+    () =>
+      ulpanWorksheets.filter(
+        (ws) =>
+          ws.targetType === 'all_ulpan' ||
+          (ws.targetType === 'student' && ws.targetId === student.id) ||
+          (ws.targetType === 'group' && ws.targetId === student.ulpanGroupId)
+      ),
+    [ulpanWorksheets, student.id, student.ulpanGroupId]
+  );
+  const [selectedWsId, setSelectedWsId] = useState<string>(myWorksheets[0]?.id || '');
+  const [wsGameMode, setWsGameMode] = useState<'memory' | 'audio_quiz' | 'similar'>('memory');
+  const [wsMemWordSel, setWsMemWordSel] = useState<string | null>(null);
+  const [wsMemMatched, setWsMemMatched] = useState<string[]>([]);
+  const [wsQIdx, setWsQIdx] = useState(0);
+  const [wsQPicked, setWsQPicked] = useState<string | null>(null);
+  const [wsQScore, setWsQScore] = useState(0);
 
   const myBonuses = useMemo(() => {
     return ulpanBonuses.filter(
@@ -108,6 +130,28 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
   const mbSet = useMemo(() => ULPAN_MEANING_BRIDGE.slice(0, 6), []);
   const mbItem = mbSet[mbIdx] || mbSet[0];
 
+  const activeWs = useMemo(
+    () => myWorksheets.find((w) => w.id === selectedWsId) || myWorksheets[0],
+    [myWorksheets, selectedWsId]
+  );
+  const wsItems = activeWs?.items || [];
+  const wsShuffledMeanings = useMemo(
+    () => shuffle(wsItems),
+    [activeWs?.id, wsItems.length]
+  );
+  const wsQuizItems = useMemo(() => wsItems.slice(0, 6), [wsItems]);
+  const wsCurrentItem = wsQuizItems[wsQIdx] || wsQuizItems[0];
+  const wsAudioOptions = useMemo(() => {
+    if (!wsCurrentItem) return [];
+    const others = shuffle(wsItems.filter((x) => x.id !== wsCurrentItem.id)).slice(0, 2);
+    return shuffle([wsCurrentItem, ...others]);
+  }, [wsCurrentItem, wsItems]);
+  const wsSimilarOptions = useMemo(() => {
+    if (!wsCurrentItem) return [];
+    const sims = wsCurrentItem.similarWords.filter((s) => s !== wsCurrentItem.wordNikud).slice(0, 2);
+    return shuffle([wsCurrentItem.wordNikud, ...sims]);
+  }, [wsCurrentItem]);
+
   const resetActivityStates = () => {
     stopSpeech();
     setAbQuizMode(false);
@@ -124,6 +168,11 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
     setMbIdx(0);
     setMbPicked(null);
     setMbScore(0);
+    setWsMemWordSel(null);
+    setWsMemMatched([]);
+    setWsQIdx(0);
+    setWsQPicked(null);
+    setWsQScore(0);
   };
 
   const launchBonus = (b: UlpanBonusAssignment) => {
@@ -183,7 +232,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
         )}
       </section>
 
-      {/* 4 Ulpan Bonus Tabs */}
+      {/* 5 Ulpan Bonus Tabs */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
         {(
           [
@@ -191,6 +240,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
             { id: 'nikkud', label: '🎵 תנועות וניקוד (A-I-E-O-U)' },
             { id: 'survival', label: '🗣️ עברית ראשונה מהשמיעה' },
             { id: 'meaning_bridge', label: '💡 מקריאה טכנית להבנה' },
+            { id: 'worksheet', label: `📄 משחקי דפי עבודה (${myWorksheets.length})` },
           ] as const
         ).map((t) => (
           <button
@@ -610,6 +660,329 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                 <Sparkles size={17} />
                 {mbIdx + 1 < mbSet.length ? 'לַבָּא ←' : 'סַיֵּם וְקַבֵּל מַטְבְּעוֹת! 🪙'}
               </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ACTIVITY 5: TEACHER-UPLOADED WORKSHEET AUTO-GENERATED GAMES */}
+      {activity === 'worksheet' && (
+        <section className="game-card">
+          {!activeWs ? (
+            <div style={{ textAlign: 'center', padding: '1.5rem' }}>
+              <p style={{ color: 'var(--text-muted)' }}>
+                אין עדיין דפי עבודה שהועלו עבורך — מורת האולפן יכולה להעלות דף בכל רגע והמערכת תבנה ממנו 3 משחקונים!
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                <div>
+                  <div style={{ fontWeight: 800, color: '#4C1D95', fontSize: '1.15rem' }}>
+                    📄 {activeWs.title}
+                  </div>
+                  <div style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+                    📘 {activeWs.workbookContext} • אותיות מיקוד: {activeWs.detectedLetters.join(' · ')}
+                  </div>
+                </div>
+                {myWorksheets.length > 1 && (
+                  <select
+                    aria-label="בחר דף עבודה"
+                    value={activeWs.id}
+                    onChange={(e) => {
+                      resetActivityStates();
+                      setSelectedWsId(e.target.value);
+                    }}
+                    style={{ padding: '0.4rem 0.7rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }}
+                  >
+                    {myWorksheets.map((ws) => (
+                      <option key={ws.id} value={ws.id}>{ws.title}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {/* 3 Game Mode Buttons */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                {(
+                  [
+                    { id: 'memory', label: '🃏 1. זיכרון והתאמה מהדף' },
+                    { id: 'audio_quiz', label: '🎧 2. חידון שמע וזיהוי' },
+                    { id: 'similar', label: '🔤 3. מילים דומות והשלמה' },
+                  ] as const
+                ).map((gm) => (
+                  <button
+                    key={gm.id}
+                    type="button"
+                    className={wsGameMode === gm.id ? 'btn-gold' : 'btn-soft'}
+                    onClick={() => {
+                      stopSpeech();
+                      setWsGameMode(gm.id);
+                      setWsMemWordSel(null);
+                      setWsMemMatched([]);
+                      setWsQIdx(0);
+                      setWsQPicked(null);
+                      setWsQScore(0);
+                    }}
+                    style={{ fontSize: '0.88rem', padding: '0.45rem 0.85rem' }}
+                  >
+                    {gm.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* GAME 1: MEMORY MATCH */}
+              {wsGameMode === 'memory' && (
+                <div>
+                  <p style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', color: 'var(--text-muted)' }}>
+                    לחץ על מילה מהדף (בימין) ואז על הפירוש והתמונה המתאימים לה (בשמאל): ({wsMemMatched.length}/{wsItems.length})
+                  </p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.85rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {wsItems.map((it) => {
+                        const isMatched = wsMemMatched.includes(it.id);
+                        const isSelected = wsMemWordSel === it.id;
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            disabled={isMatched}
+                            onClick={() => {
+                              setWsMemWordSel(it.id);
+                              void playItemAudio('', student.audioPrefs, it.wordNikud);
+                            }}
+                            className="btn-soft nikud-text"
+                            style={{
+                              justifyContent: 'space-between',
+                              background: isMatched ? '#DCFCE7' : isSelected ? '#FEF3C7' : '#FFFFFF',
+                              borderColor: isMatched ? '#16A34A' : isSelected ? '#F59E0B' : 'var(--border-strong)',
+                              color: '#0F172A',
+                              opacity: isMatched ? 0.78 : 1,
+                              fontSize: '1.15rem',
+                            }}
+                          >
+                            <span>{it.wordNikud}</span>
+                            <span>{isMatched ? '✅' : '🔊'}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {wsShuffledMeanings.map((it) => {
+                        const isMatched = wsMemMatched.includes(it.id);
+                        return (
+                          <button
+                            key={`m-${it.id}`}
+                            type="button"
+                            disabled={isMatched}
+                            onClick={() => {
+                              if (!wsMemWordSel) return;
+                              if (wsMemWordSel === it.id) {
+                                setWsMemMatched((prev) => [...prev, it.id]);
+                                setWsMemWordSel(null);
+                              } else {
+                                setWsMemWordSel(null);
+                              }
+                            }}
+                            className="btn-soft"
+                            style={{
+                              justifyContent: 'flex-start',
+                              gap: '0.5rem',
+                              background: isMatched ? '#DCFCE7' : '#FFFFFF',
+                              borderColor: isMatched ? '#16A34A' : 'var(--border-subtle)',
+                              color: '#0F172A',
+                              textAlign: 'right',
+                            }}
+                          >
+                            <span style={{ fontSize: '1.3rem' }}>{it.emoji}</span>
+                            <span>{it.meaningHe}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {wsItems.length > 0 && wsMemMatched.length === wsItems.length && (
+                    <div className="anim-pop" style={{ marginTop: '1rem', textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn-gold"
+                        onClick={() =>
+                          onCompleteActivity({
+                            activityKind: 'meaning_bridge',
+                            accuracyPercent: 100,
+                            worksheetPackId: activeWs.id,
+                          })
+                        }
+                      >
+                        <Sparkles size={17} />
+                        כל הזוגות חוברו! קַבֵּל מטבעות 🪙
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* GAME 2: AUDIO QUIZ FROM WORKSHEET */}
+              {wsGameMode === 'audio_quiz' && wsCurrentItem && (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
+                      מילה {wsQIdx + 1} מתוך {wsQuizItems.length}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-gold"
+                      onClick={() => void playItemAudio('', student.audioPrefs, wsCurrentItem.wordNikud)}
+                    >
+                      <Volume2 size={18} />
+                      הַשְׁמַע אֶת הַמִּלָּה מֵהַדַּף
+                    </button>
+                  </div>
+
+                  <div style={{ marginBottom: '0.85rem', textAlign: 'center', background: '#FAF8F2', padding: '0.9rem', borderRadius: 16 }}>
+                    <div style={{ fontSize: '2.2rem', marginBottom: '0.25rem' }}>{wsCurrentItem.emoji}</div>
+                    <div style={{ fontWeight: 700, color: '#0F172A', marginBottom: '0.4rem' }}>{wsCurrentItem.meaningHe}</div>
+                    {wsCurrentItem.meaningFr && (
+                      <FrenchSupportPill
+                        student={student}
+                        writtenFr={wsCurrentItem.meaningFr}
+                        label="רמז בצרפתית"
+                        compact
+                      />
+                    )}
+                  </div>
+
+                  <div className="options-grid">
+                    {wsAudioOptions.map((opt) => {
+                      const right = opt.id === wsCurrentItem.id;
+                      const picked = wsQPicked === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={wsQPicked !== null}
+                          onClick={() => {
+                            setWsQPicked(opt.id);
+                            if (right) setWsQScore((s) => s + 1);
+                          }}
+                          className="btn-soft nikud-word-big"
+                          style={{
+                            borderColor: wsQPicked !== null ? (right ? '#16A34A' : picked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-strong)',
+                            background: wsQPicked !== null ? (right ? '#DCFCE7' : picked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                            color: '#1E293B',
+                          }}
+                        >
+                          {opt.wordNikud}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {wsQPicked !== null && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.9rem' }}>
+                      <button
+                        type="button"
+                        className="btn-gold"
+                        onClick={() => {
+                          if (wsQIdx + 1 < wsQuizItems.length) {
+                            setWsQIdx(wsQIdx + 1);
+                            setWsQPicked(null);
+                          } else {
+                            onCompleteActivity({
+                              activityKind: 'meaning_bridge',
+                              accuracyPercent: Math.round((wsQScore / wsQuizItems.length) * 100),
+                              worksheetPackId: activeWs.id,
+                            });
+                          }
+                        }}
+                      >
+                        {wsQIdx + 1 < wsQuizItems.length ? 'לַמִּלָּה הַבָּאָה ←' : 'סַיֵּם וְקַבֵּל מַטְבְּעוֹת! 🪙'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* GAME 3: SIMILAR PATTERN WORDS & SENTENCE FILL */}
+              {wsGameMode === 'similar' && wsCurrentItem && (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <span className="pill-badge" style={{ background: '#E0F2FE', color: '#0369A1' }}>
+                      אתגר {wsQIdx + 1} מתוך {wsQuizItems.length} • מילים דומות מהדף
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-soft"
+                      onClick={() => void playItemAudio('', student.audioPrefs, `${wsCurrentItem.wordNikud}. ${wsCurrentItem.meaningHe}`)}
+                    >
+                      <Volume2 size={16} /> הַשְׁמַע
+                    </button>
+                  </div>
+
+                  <div style={{ background: '#FFFBEB', border: '2px solid #FDE68A', borderRadius: 16, padding: '1rem', marginBottom: '0.85rem' }}>
+                    <div className="nikud-text" style={{ fontSize: '1.22rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.35rem' }}>
+                      הַשְׁלֵם אֶת הַמִּלָּה הַמַּתְאִימָה לְפי הַפֵּרוּשׁ ({wsCurrentItem.emoji} {wsCurrentItem.meaningHe}):
+                    </div>
+                    <div className="nikud-text" style={{ fontSize: '1.1rem', color: '#78350F' }}>
+                      {wsCurrentItem.sampleSentenceHe}
+                    </div>
+                    <div style={{ marginTop: '0.4rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                      מילים דומות מאותו דפוס לזיהוי מדויק: {wsCurrentItem.similarWords.join(' · ')}
+                    </div>
+                  </div>
+
+                  <div className="options-grid">
+                    {wsSimilarOptions.map((optWord) => {
+                      const right = optWord === wsCurrentItem.wordNikud;
+                      const picked = wsQPicked === optWord;
+                      return (
+                        <button
+                          key={optWord}
+                          type="button"
+                          disabled={wsQPicked !== null}
+                          onClick={() => {
+                            setWsQPicked(optWord);
+                            if (right) setWsQScore((s) => s + 1);
+                          }}
+                          className="btn-soft nikud-word-big"
+                          style={{
+                            borderColor: wsQPicked !== null ? (right ? '#16A34A' : picked ? '#DC2626' : 'var(--border-subtle)') : 'var(--border-strong)',
+                            background: wsQPicked !== null ? (right ? '#DCFCE7' : picked ? '#FEE2E2' : '#FFFFFF') : '#FFFFFF',
+                            color: '#1E293B',
+                          }}
+                        >
+                          {optWord}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {wsQPicked !== null && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.9rem' }}>
+                      <button
+                        type="button"
+                        className="btn-gold"
+                        onClick={() => {
+                          if (wsQIdx + 1 < wsQuizItems.length) {
+                            setWsQIdx(wsQIdx + 1);
+                            setWsQPicked(null);
+                          } else {
+                            onCompleteActivity({
+                              activityKind: 'meaning_bridge',
+                              accuracyPercent: Math.round((wsQScore / wsQuizItems.length) * 100),
+                              worksheetPackId: activeWs.id,
+                            });
+                          }
+                        }}
+                      >
+                        {wsQIdx + 1 < wsQuizItems.length ? 'לָאֶתְגָּר הַבָּא ←' : 'סַיֵּם וְקַבֵּל מַטְבְּעוֹת! 🪙'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </section>

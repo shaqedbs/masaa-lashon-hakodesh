@@ -10,6 +10,7 @@ interface AuthScreenProps {
   onUpdateDb: (db: AppDatabase) => void;
   onStudentLogin: (student: StudentProfile) => void;
   onTeacherLogin: (teacher: TeacherProfile) => void;
+  onEnterTeacherInspector?: () => void;
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
@@ -17,6 +18,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onUpdateDb,
   onStudentLogin,
   onTeacherLogin,
+  onEnterTeacherInspector,
 }) => {
   const [grade, setGrade] = useState<GradeLevel>('ב');
   const [classNum, setClassNum] = useState<ClassNumber>(1);
@@ -331,6 +333,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               צוות בית הספר? כניסה ייעודית למחנכי הכיתות ולמורת האולפן.
             </span>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {onEnterTeacherInspector && (
+                <button
+                  type="button"
+                  className="btn-gold"
+                  onClick={onEnterTeacherInspector}
+                >
+                  🔍 מצב בדיקה מלא למורה (ללא סיסמאות)
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-soft"
@@ -374,8 +385,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <p style={{ margin: '0.2rem 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                     {selectedStudent.pinType === 'symbols'
                       ? 'הקש על 4 הסמלים הסודיים שלך לפי הסדר:'
-                      : 'הקלד את הקוד הסודי בן 4 הספרות שלך (לדוגמה להדגמה: 1234 / 1111 / 2222 / 3333 / 4444)'}
+                      : 'הקלד את הקוד הסודי בן 4 הספרות שלך:'}
                   </p>
+                  {selectedStudent.pinPlain && (
+                    <span className="pill-badge" style={{ marginTop: '0.35rem', background: '#FEF3C7', color: '#92400E', fontSize: '0.78rem' }}>
+                      קוד הדגמה לבדיקת המורה: <strong>{selectedStudent.pinPlain}</strong>
+                    </span>
+                  )}
                 </div>
               </div>
 

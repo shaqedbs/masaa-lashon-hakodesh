@@ -11,8 +11,12 @@ import type {
   GradeLevel,
   HolidayKey,
   MasteryAxes,
+  RashiHeroId,
+  SagaCampaignId,
   StationNumber,
+  StoryConfig,
   StudentProfile,
+  StudentSessionCheckpoint,
   TeacherAssignment,
   TeacherVoucherDefinition,
   TimeInIsrael,
@@ -20,6 +24,7 @@ import type {
   UlpanCoordinationNote,
   UlpanGroup,
   UlpanStage,
+  UlpanWorksheetPack,
 } from '../types/models';
 import {
   calculateFairEffortCoins,
@@ -29,7 +34,8 @@ import {
 } from './adaptiveEngine';
 import { isStreakProtectedSince, toIsoDate } from './hebrewCalendar';
 
-const STORAGE_KEY = 'masaa_lashon_v2';
+const STORAGE_KEY = 'masaa_lashon_v3';
+const LAST_STUDENT_KEY = 'masaa_lashon_last_student_v3';
 
 export function hashPin(pin: string): string {
   let h = 5381;
@@ -51,6 +57,10 @@ export const SYMBOL_PIN_OPTIONS = [
 
 export const DEFAULT_BOYS_AVATAR: AvatarConfig = {
   gender: 'male',
+  baseAvatarId: 'base-1',
+  hat: 'none',
+  sunglasses: 'none',
+  scarf: 'none',
   skinTone: '#F6D2B5',
   hairColor: '#4A3222',
   hairStyle: 'short-neat',
@@ -141,6 +151,7 @@ function buildSeedDatabase(): AppDatabase {
       gender: 'male',
       pinHash: hashPin('1234'),
       pinType: 'digits',
+      pinPlain: '1234',
       ageSkin: 'young',
       frenchLiteracy: 'spoken_only',
       ulpanStage: 'pre_reader',
@@ -149,14 +160,14 @@ function buildSeedDatabase(): AppDatabase {
       ulpanGroupId: 'grp-alefbet',
       avatar: {
         ...DEFAULT_BOYS_AVATAR,
+        baseAvatarId: 'base-5',
         kippah: 'seruga-green',
         shirt: 'teal-sport',
-        accessory: 'flag',
       },
-      ownedItemIds: ['kip-seruga-blue', 'kip-seruga-green', 'hair-short', 'peyot-none', 'shirt-polo', 'shirt-teal', 'tzitzit-out', 'acc-none', 'acc-flag', 'comp-hoopoe', 'room-jerusalem'],
+      ownedItemIds: ['av-base-5', 'room-jerusalem'],
       powerUps: { freezeTimer: 2, nikudLens: 1 },
-      effortCoins: 55,
-      totalEffortPoints: 90,
+      effortCoins: 145,
+      totalEffortPoints: 185,
       streakDays: 3,
       lastPracticeDate: yesterdayIso,
       placementCompleted: true,
@@ -170,6 +181,12 @@ function buildSeedDatabase(): AppDatabase {
       audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.82 },
       vouchersRedeemed: [],
       recentActivityDates: [yesterdayIso],
+      storyProgress: {
+        ownedHeroIds: ['rashi-dani'],
+        completedEpisodeIds: [],
+        collectedClues: [],
+        activeCampaignId: 'saga-genizah',
+      },
     },
     {
       id: 'stu-noam',
@@ -178,6 +195,7 @@ function buildSeedDatabase(): AppDatabase {
       gender: 'male',
       pinHash: hashPin('1234'),
       pinType: 'digits',
+      pinPlain: '1234',
       ageSkin: 'young',
       frenchLiteracy: 'reads_french',
       ulpanStage: 'developing_olim',
@@ -186,15 +204,15 @@ function buildSeedDatabase(): AppDatabase {
       ulpanGroupId: 'grp-tech',
       avatar: {
         ...DEFAULT_BOYS_AVATAR,
-        kippah: 'seruga-blue',
-        peyot: 'short',
-        tzitzitOut: true,
-        accessory: 'chumash',
+        baseAvatarId: 'base-1',
+        hat: 'none',
+        scarf: 'none',
+        sunglasses: 'none',
       },
-      ownedItemIds: ['kip-seruga-blue', 'hair-short', 'peyot-none', 'peyot-short', 'shirt-polo', 'tzitzit-out', 'acc-none', 'acc-chumash', 'comp-hoopoe', 'room-jerusalem'],
+      ownedItemIds: ['av-base-1', 'room-jerusalem'],
       powerUps: { freezeTimer: 1, nikudLens: 1 },
-      effortCoins: 85,
-      totalEffortPoints: 145,
+      effortCoins: 215,
+      totalEffortPoints: 260,
       streakDays: 4,
       lastPracticeDate: yesterdayIso,
       placementCompleted: true,
@@ -212,7 +230,7 @@ function buildSeedDatabase(): AppDatabase {
           meaningHe: 'משקה לבן (חָלָב ב-ח׳)',
           meaningFr: 'du lait',
           timestamp: yesterdayIso,
-          nextReviewAt: today.toISOString(),
+          nextReviewAt: nextReview,
           attempts: 1,
           resolved: false,
         },
@@ -226,7 +244,7 @@ function buildSeedDatabase(): AppDatabase {
           meaningHe: 'סֵפֶר (E-E) לעומת סַפָּר (A-A)',
           meaningFr: 'un livre',
           timestamp: yesterdayIso,
-          nextReviewAt: today.toISOString(),
+          nextReviewAt: nextReview,
           attempts: 1,
           resolved: false,
         },
@@ -237,6 +255,12 @@ function buildSeedDatabase(): AppDatabase {
       audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.82 },
       vouchersRedeemed: [],
       recentActivityDates: [fourDaysAgoIso, yesterdayIso],
+      storyProgress: {
+        ownedHeroIds: ['rashi-dani'],
+        completedEpisodeIds: ['ep-gen-01'],
+        collectedClues: ['🗝️ מפתח הפליז של ספריית רש״י'],
+        activeCampaignId: 'saga-genizah',
+      },
     },
     {
       id: 'stu-daniel',
@@ -245,6 +269,7 @@ function buildSeedDatabase(): AppDatabase {
       gender: 'male',
       pinHash: hashPin('1111'),
       pinType: 'digits',
+      pinPlain: '1111',
       ageSkin: 'young',
       frenchLiteracy: 'spoken_only',
       ulpanStage: 'none',
@@ -252,18 +277,14 @@ function buildSeedDatabase(): AppDatabase {
       inUlpan: false,
       avatar: {
         ...DEFAULT_BOYS_AVATAR,
-        skinTone: '#E5B48C',
-        hairColor: '#1E1B18',
-        hairStyle: 'curly',
+        baseAvatarId: 'base-4',
         kippah: 'nachman-white',
-        shirt: 'teal-sport',
-        tzitzitOut: true,
-        accessory: 'ball',
+        shirt: 'olive-hoodie',
       },
-      ownedItemIds: ['kip-seruga-blue', 'kip-nachman-white', 'hair-short', 'hair-curly', 'peyot-none', 'shirt-polo', 'shirt-teal', 'tzitzit-out', 'acc-none', 'acc-ball', 'comp-hoopoe', 'room-jerusalem'],
+      ownedItemIds: ['av-base-4', 'room-jerusalem'],
       powerUps: { freezeTimer: 2, nikudLens: 1 },
-      effortCoins: 120,
-      totalEffortPoints: 260,
+      effortCoins: 290,
+      totalEffortPoints: 410,
       streakDays: 6,
       lastPracticeDate: todayIso,
       placementCompleted: true,
@@ -292,6 +313,12 @@ function buildSeedDatabase(): AppDatabase {
       audioPrefs: { ...DEFAULT_AUDIO_PREFS },
       vouchersRedeemed: [],
       recentActivityDates: [yesterdayIso, todayIso],
+      storyProgress: {
+        ownedHeroIds: ['rashi-dani', 'rashi-yosef'],
+        completedEpisodeIds: ['ep-gen-01', 'ep-gen-02'],
+        collectedClues: ['🗝️ מפתח הפליז של ספריית רש״י', '📓 פנקס החידות של הספרייה'],
+        activeCampaignId: 'saga-genizah',
+      },
     },
     {
       id: 'stu-eliyahu',
@@ -300,6 +327,7 @@ function buildSeedDatabase(): AppDatabase {
       gender: 'male',
       pinHash: hashPin('4444'),
       pinType: 'digits',
+      pinPlain: '4444',
       ageSkin: 'older',
       frenchLiteracy: 'reads_french',
       ulpanStage: 'technical_reader',
@@ -308,75 +336,33 @@ function buildSeedDatabase(): AppDatabase {
       ulpanGroupId: 'grp-tech',
       avatar: {
         ...DEFAULT_BOYS_AVATAR,
-        skinTone: '#E5B48C',
-        kippah: 'seruga-sport',
-        shirt: 'blue-polo',
-        accessory: 'compass',
+        baseAvatarId: 'base-2',
+        kippah: 'seruga-gold',
+        shirt: 'teal-sport',
       },
-      ownedItemIds: ['kip-seruga-blue', 'kip-seruga-sport', 'hair-short', 'peyot-none', 'shirt-polo', 'tzitzit-out', 'acc-none', 'acc-compass', 'comp-hoopoe', 'room-jerusalem'],
-      powerUps: { freezeTimer: 1, nikudLens: 1 },
-      effortCoins: 75,
-      totalEffortPoints: 130,
-      streakDays: 5,
-      lastPracticeDate: todayIso,
+      ownedItemIds: ['av-base-2', 'room-jerusalem'],
+      powerUps: { freezeTimer: 2, nikudLens: 1 },
+      effortCoins: 260,
+      totalEffortPoints: 340,
+      streakDays: 2,
+      lastPracticeDate: yesterdayIso,
       placementCompleted: true,
-      mastery: { decoding: 3.5, vocabulary: 1.6, comprehension: 1.5, expression: 1.4 },
+      mastery: { decoding: 3.1, vocabulary: 1.5, comprehension: 1.4, expression: 1.4 },
       currentStation: 2,
       gateClearedStations: [1],
-      errorLog: [],
-      completedPassages: ['pas-life-1'],
-      completedQuests: [],
-      completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS },
-      vouchersRedeemed: [],
-      recentActivityDates: [yesterdayIso, todayIso],
-    },
-    {
-      id: 'stu-eitan',
-      classId: 'class-d1',
-      name: 'אֵיתָן אָבוּטְבּוּל',
-      gender: 'male',
-      pinHash: hashPin('2222'),
-      pinType: 'digits',
-      ageSkin: 'older',
-      frenchLiteracy: 'spoken_only',
-      ulpanStage: 'none',
-      timeInIsrael: 'born_in_israel',
-      inUlpan: false,
-      avatar: {
-        ...DEFAULT_BOYS_AVATAR,
-        skinTone: '#E5B48C',
-        hairStyle: 'side-part',
-        kippah: 'seruga-gold',
-        shirt: 'olive-hoodie',
-        glasses: 'round',
-        tzitzitOut: true,
-        accessory: 'magnifier',
-        roomTheme: 'galilee-window',
-      },
-      ownedItemIds: ['kip-seruga-blue', 'kip-seruga-gold', 'hair-short', 'hair-side', 'peyot-none', 'shirt-polo', 'shirt-hoodie', 'glass-round', 'tzitzit-out', 'acc-none', 'acc-magnifier', 'comp-hoopoe', 'room-jerusalem', 'room-galilee'],
-      powerUps: { freezeTimer: 1, nikudLens: 2 },
-      effortCoins: 95,
-      totalEffortPoints: 215,
-      streakDays: 2,
-      lastPracticeDate: fourDaysAgoIso,
-      placementCompleted: true,
-      mastery: { decoding: 3.1, vocabulary: 2.9, comprehension: 3.2, expression: 2.5 },
-      currentStation: 3,
-      gateClearedStations: [1, 2],
       errorLog: [
         {
           id: 'err-seed-4',
           category: 'et_connector',
           itemId: 'sent-01',
-          promptNikud: 'אֲנִי פּוֹתֵחַ ___ הַחֻמָּשׁ',
+          promptNikud: 'אֲנִי פּוֹתֵחַ ___ הַחֻמָּשׁ בַּשִּׁעוּר.',
           expectedNikud: 'אֶת',
           givenAnswer: 'לְ',
-          meaningHe: 'חובה להוסיף "אֶת" לפני שם מיודע עם הַ־',
-          meaningFr: 'il faut placer את devant un objet défini',
+          meaningHe: 'לפני שם עצם מיודע ("הַחֻמָּשׁ") בעברית כותבים "אֶת"',
+          meaningFr: 'utiliser את avant un nom défini',
           timestamp: fourDaysAgoIso,
-          nextReviewAt: nextReview,
-          attempts: 1,
+          nextReviewAt: today.toISOString(),
+          attempts: 2,
           resolved: false,
         },
         {
@@ -403,12 +389,18 @@ function buildSeedDatabase(): AppDatabase {
           id: 'red-seed-1',
           voucherId: 'vouch-d1-1',
           title: 'תעודת הערכה אישית להורים',
-          cost: 60,
+          cost: 350,
           requestedAt: fourDaysAgoIso,
           status: 'pending',
         },
       ],
       recentActivityDates: [fourDaysAgoIso],
+      storyProgress: {
+        ownedHeroIds: ['rashi-dani'],
+        completedEpisodeIds: [],
+        collectedClues: [],
+        activeCampaignId: 'saga-genizah',
+      },
     },
     {
       id: 'stu-yonatan',
@@ -417,6 +409,7 @@ function buildSeedDatabase(): AppDatabase {
       gender: 'male',
       pinHash: hashPin('3333'),
       pinType: 'digits',
+      pinPlain: '3333',
       ageSkin: 'older',
       frenchLiteracy: 'reads_french',
       ulpanStage: 'none',
@@ -424,17 +417,14 @@ function buildSeedDatabase(): AppDatabase {
       inUlpan: false,
       avatar: {
         ...DEFAULT_BOYS_AVATAR,
+        baseAvatarId: 'base-3',
         kippah: 'velvet-black',
-        peyot: 'medium',
-        shirt: 'shabbat-white',
-        tzitzitOut: true,
-        accessory: 'scroll',
-        companion: 'gazelle',
+        peyot: 'short',
       },
-      ownedItemIds: ['kip-seruga-blue', 'kip-velvet-black', 'hair-short', 'peyot-none', 'peyot-medium', 'shirt-polo', 'shirt-shabbat', 'tzitzit-out', 'acc-none', 'acc-scroll', 'comp-hoopoe', 'comp-gazelle', 'room-jerusalem'],
+      ownedItemIds: ['av-base-3', 'wear-shades-round', 'room-jerusalem'],
       powerUps: { freezeTimer: 3, nikudLens: 2 },
-      effortCoins: 165,
-      totalEffortPoints: 410,
+      effortCoins: 360,
+      totalEffortPoints: 580,
       streakDays: 9,
       lastPracticeDate: todayIso,
       placementCompleted: true,
@@ -448,6 +438,12 @@ function buildSeedDatabase(): AppDatabase {
       audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 1.12 },
       vouchersRedeemed: [],
       recentActivityDates: [yesterdayIso, todayIso],
+      storyProgress: {
+        ownedHeroIds: ['rashi-dani', 'rashi-yosef'],
+        completedEpisodeIds: ['ep-gen-01', 'ep-gen-02', 'ep-gen-03'],
+        collectedClues: ['🗝️ מפתח הפליז של ספריית רש״י', '📓 פנקס החידות של הספרייה', '🎵 תו הנגינה של החומש'],
+        activeCampaignId: 'saga-genizah',
+      },
     },
   ];
 
@@ -500,7 +496,7 @@ function buildSeedDatabase(): AppDatabase {
       classId: 'class-b1',
       title: 'תעודת הערכה אישית להורים',
       description: 'מכתב שבח אישי וגאה שנשלח הביתה על ההתמדה בעברית',
-      cost: 60,
+      cost: 380,
       icon: '📜',
     },
     {
@@ -508,7 +504,7 @@ function buildSeedDatabase(): AppDatabase {
       classId: 'class-b1',
       title: 'מדבקת כבוד פרטית במחברת הקודש',
       description: 'המורה מעניק בצורה אישית ועדינה מדבקה מיוחדת במחברת',
-      cost: 40,
+      cost: 350,
       icon: '⭐',
     },
     {
@@ -516,7 +512,7 @@ function buildSeedDatabase(): AppDatabase {
       classId: 'class-d1',
       title: 'תעודת הערכה אישית להורים',
       description: 'מכתב שבח אישי וגאה על התמדה וקריאה מדויקת',
-      cost: 60,
+      cost: 420,
       icon: '📜',
     },
     {
@@ -524,7 +520,7 @@ function buildSeedDatabase(): AppDatabase {
       classId: 'class-d1',
       title: 'בחירת קטע קריאה לקבוצת התרגול',
       description: 'זכות לבחור את הסיפור הבא שנתרגל בקבוצת העברית',
-      cost: 50,
+      cost: 480,
       icon: '📖',
     },
   ];
@@ -555,6 +551,29 @@ function buildSeedDatabase(): AppDatabase {
     },
   ];
 
+  const ulpanWorksheets: UlpanWorksheetPack[] = [
+    {
+      id: 'ws-seed-1',
+      ulpanTeacherId,
+      title: 'דף עבודה לדוגמה: חפצי הכיתה והבית',
+      workbookContext: 'דף עבודה אולפן מס׳ 1 — אוצר מילים בסיסי',
+      targetType: 'all_ulpan',
+      targetId: 'all',
+      rawExtractedText: 'שולחן כיסא ספר מחברת עפרון חלון',
+      detectedLetters: ['ש', 'ס', 'ח', 'כ', 'ת', 'ר'],
+      items: [
+        { id: 'ws1-1', wordNikud: 'שֻׁלְחָן', wordPlain: 'שולחן', meaningHe: 'רהיט שלומדים ואוכלים עליו', meaningFr: 'Table', emoji: '🪵', similarWords: ['חַלּוֹן', 'שָׁלוֹם'], sampleSentenceHe: 'הַמַּחְבֶּרֶת נִמְצֵאת עַל הַ___.' },
+        { id: 'ws1-2', wordNikud: 'כִּסֵּא', wordPlain: 'כיסא', meaningHe: 'רהיט שיושבים עליו בכיתה', meaningFr: 'Chaise', emoji: '🪑', similarWords: ['כִּתָּה', 'סֵפֶר'], sampleSentenceHe: 'הַתַּלְמִיד יוֹשֵׁב עַל הַ___.' },
+        { id: 'ws1-3', wordNikud: 'סֵפֶר', wordPlain: 'ספר', meaningHe: 'ספר לקריאה וללימוד', meaningFr: 'Livre', emoji: '📖', similarWords: ['סַפָּר', 'סִפּוּר'], sampleSentenceHe: 'אֲנִי קוֹרֵא בַּ___ בַּכִּתָּה.' },
+        { id: 'ws1-4', wordNikud: 'מַחְבֶּרֶת', wordPlain: 'מחברת', meaningHe: 'דפים כרוכים לכתיבה בכיתה', meaningFr: 'Cahier', emoji: '📓', similarWords: ['מִלָּה', 'כִּתָּה'], sampleSentenceHe: 'אֲנִי כּוֹתֵב מִלִּים בַּ___.' },
+        { id: 'ws1-5', wordNikud: 'עִפָּרוֹן', wordPlain: 'עפרון', meaningHe: 'כלי לכתיבה ולציור שאפשר למחוק', meaningFr: 'Crayon', emoji: '✏️', similarWords: ['חַלּוֹן', 'אֲרוֹן'], sampleSentenceHe: 'אֲנִי מְצַיֵּר בַּ___.' },
+        { id: 'ws1-6', wordNikud: 'חַלּוֹן', wordPlain: 'חלון', meaningHe: 'פתח בקיר שמכניס אור ואוויר', meaningFr: 'Fenêtre', emoji: '🪟', similarWords: ['שֻׁלְחָן', 'חֲלוֹם'], sampleSentenceHe: 'הַשֶּׁמֶשׁ נִכְנֶסֶת דֶּרֶךְ הַ___.' },
+      ],
+      createdAt: yesterdayIso,
+      completedByStudentIds: [],
+    },
+  ];
+
   const coordinationNotes: UlpanCoordinationNote[] = [
     {
       id: 'cnote-1',
@@ -575,7 +594,7 @@ function buildSeedDatabase(): AppDatabase {
   ];
 
   return {
-    version: 2,
+    version: 3,
     school: {
       id: schoolId,
       name: 'תתמ"ד אורות העברית',
@@ -608,6 +627,45 @@ function buildSeedDatabase(): AppDatabase {
     ulpanGroups,
     ulpanBonuses,
     coordinationNotes,
+    ulpanWorksheets,
+    storyConfig: {
+      activeCampaigns: ['saga-genizah'],
+      pacingMode: 'multi_month',
+      seasonNumber: 1,
+    },
+  };
+}
+
+function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
+  const seed = buildSeedDatabase();
+  return {
+    ...seed,
+    ...rawDb,
+    version: 3,
+    ulpanWorksheets: rawDb.ulpanWorksheets || seed.ulpanWorksheets,
+    storyConfig: rawDb.storyConfig || seed.storyConfig,
+    students: (rawDb.students || seed.students).map((s, idx) => {
+      const seedMatch = seed.students.find((ss) => ss.id === s.id);
+      return {
+        ...s,
+        pinPlain: s.pinPlain ?? seedMatch?.pinPlain,
+        avatar: {
+          ...DEFAULT_BOYS_AVATAR,
+          ...s.avatar,
+          baseAvatarId:
+            s.avatar?.baseAvatarId || (`base-${(idx % 6) + 1}` as AvatarConfig['baseAvatarId']),
+          hat: s.avatar?.hat || 'none',
+          sunglasses: s.avatar?.sunglasses || 'none',
+          scarf: s.avatar?.scarf || 'none',
+        },
+        storyProgress: s.storyProgress || {
+          ownedHeroIds: ['rashi-dani'],
+          completedEpisodeIds: [],
+          collectedClues: [],
+          activeCampaignId: 'saga-genizah',
+        },
+      };
+    }),
   };
 }
 
@@ -616,19 +674,22 @@ export function loadDatabase(): AppDatabase {
     return buildSeedDatabase();
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seed = buildSeedDatabase();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
+    const rawV3 = window.localStorage.getItem(STORAGE_KEY);
+    if (rawV3) {
+      const parsed = JSON.parse(rawV3) as Partial<AppDatabase>;
+      if (parsed && Array.isArray(parsed.students)) {
+        return hydrateDatabase(parsed);
+      }
     }
-    const parsed = JSON.parse(raw) as AppDatabase;
-    if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.students)) {
-      const seed = buildSeedDatabase();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
+    const rawV2 = window.localStorage.getItem('masaa_lashon_v2');
+    if (rawV2) {
+      const migrated = hydrateDatabase(JSON.parse(rawV2) as Partial<AppDatabase>);
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+      return migrated;
     }
-    return parsed;
+    const seed = buildSeedDatabase();
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    return seed;
   } catch {
     return buildSeedDatabase();
   }
@@ -645,9 +706,41 @@ export function saveDatabase(db: AppDatabase): AppDatabase {
   return db;
 }
 
+export function loadLastActiveStudentId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(LAST_STUDENT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastActiveStudentId(studentId: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (studentId) window.localStorage.setItem(LAST_STUDENT_KEY, studentId);
+    else window.localStorage.removeItem(LAST_STUDENT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export function resetDemoDatabase(): AppDatabase {
   const seed = buildSeedDatabase();
+  saveLastActiveStudentId(null);
   return saveDatabase(seed);
+}
+
+export function clearDemoStudentsForLaunch(db: AppDatabase): AppDatabase {
+  saveLastActiveStudentId(null);
+  return saveDatabase({
+    ...db,
+    students: [],
+    coordinationNotes: [],
+    ulpanGroups: db.ulpanGroups.map((g) => ({ ...g, studentIds: [] })),
+    ulpanBonuses: db.ulpanBonuses.map((b) => ({ ...b, completedByStudentIds: [] })),
+    ulpanWorksheets: db.ulpanWorksheets.map((w) => ({ ...w, completedByStudentIds: [] })),
+  });
 }
 
 export function findClassroomByGradeAndNum(
@@ -690,7 +783,7 @@ export function ensureClassroom(
         classId: newClass.id,
         title: 'תעודת הערכה אישית להורים',
         description: 'מכתב שבח אישי על ההתמדה בעברית',
-        cost: 60,
+        cost: 380,
         icon: '📜',
       },
     ],
@@ -710,6 +803,7 @@ export function registerStudent(
     frenchLiteracy?: FrenchLiteracy;
     timeInIsrael?: TimeInIsrael;
     ulpanStage?: UlpanStage;
+    baseAvatarId?: AvatarConfig['baseAvatarId'];
   }
 ): { db: AppDatabase; student: StudentProfile } {
   const ageSkin = params.grade === 'א' || params.grade === 'ב' || params.grade === 'ג' ? 'young' : 'older';
@@ -727,11 +821,15 @@ export function registerStudent(
     ulpanStage,
     timeInIsrael: params.timeInIsrael || 'born_in_israel',
     inUlpan,
-    avatar: { ...DEFAULT_BOYS_AVATAR, gender: params.gender || 'male' },
-    ownedItemIds: ['kip-seruga-blue', 'hair-short', 'peyot-none', 'shirt-polo', 'tzitzit-out', 'acc-none', 'comp-hoopoe', 'room-jerusalem'],
+    avatar: {
+      ...DEFAULT_BOYS_AVATAR,
+      gender: params.gender || 'male',
+      baseAvatarId: params.baseAvatarId || 'base-1',
+    },
+    ownedItemIds: ['av-base-1', 'room-jerusalem'],
     powerUps: { freezeTimer: 1, nikudLens: 1 },
-    effortCoins: 20,
-    totalEffortPoints: 20,
+    effortCoins: 40,
+    totalEffortPoints: 40,
     streakDays: 1,
     lastPracticeDate: toIsoDate(new Date()),
     placementCompleted: false,
@@ -745,6 +843,12 @@ export function registerStudent(
     audioPrefs: { ...DEFAULT_AUDIO_PREFS },
     vouchersRedeemed: [],
     recentActivityDates: [toIsoDate(new Date())],
+    storyProgress: {
+      ownedHeroIds: ['rashi-dani'],
+      completedEpisodeIds: [],
+      collectedClues: [],
+      activeCampaignId: db.storyConfig.activeCampaigns[0] || 'saga-genizah',
+    },
   };
 
   const nextDb = saveDatabase({
@@ -766,7 +870,7 @@ export function resetStudentPin(
   return saveDatabase({
     ...db,
     students: db.students.map((s) =>
-      s.id === studentId ? { ...s, pinHash: hashPin(newPin), pinType: 'digits' } : s
+      s.id === studentId ? { ...s, pinHash: hashPin(newPin), pinType: 'digits', pinPlain: newPin } : s
     ),
   });
 }
@@ -779,6 +883,117 @@ export function updateStudent(
   return saveDatabase({
     ...db,
     students: db.students.map((s) => (s.id === studentId ? updater(s) : s)),
+  });
+}
+
+export function saveStudentCheckpoint(
+  db: AppDatabase,
+  studentId: string,
+  checkpoint: StudentSessionCheckpoint
+): AppDatabase {
+  return updateStudent(db, studentId, (s) => ({
+    ...s,
+    savedCheckpoint: checkpoint,
+  }));
+}
+
+export function unlockRashiHero(
+  db: AppDatabase,
+  studentId: string,
+  heroId: RashiHeroId,
+  cost: number
+): AppDatabase {
+  return updateStudent(db, studentId, (s) => {
+    const owned = s.storyProgress?.ownedHeroIds || ['rashi-dani'];
+    if (owned.includes(heroId) || s.effortCoins < cost) return s;
+    return {
+      ...s,
+      effortCoins: s.effortCoins - cost,
+      storyProgress: {
+        ...s.storyProgress,
+        ownedHeroIds: [...owned, heroId],
+      },
+    };
+  });
+}
+
+export function completeStoryEpisode(
+  db: AppDatabase,
+  studentId: string,
+  params: { episodeId: string; clueTitleHe: string; rewardCoins: number }
+): AppDatabase {
+  return updateStudent(db, studentId, (s) => {
+    const prevEps = s.storyProgress?.completedEpisodeIds || [];
+    const prevClues = s.storyProgress?.collectedClues || [];
+    return {
+      ...s,
+      effortCoins: s.effortCoins + params.rewardCoins,
+      totalEffortPoints: s.totalEffortPoints + params.rewardCoins,
+      storyProgress: {
+        ...s.storyProgress,
+        completedEpisodeIds: prevEps.includes(params.episodeId) ? prevEps : [...prevEps, params.episodeId],
+        collectedClues: prevClues.includes(params.clueTitleHe) ? prevClues : [...prevClues, params.clueTitleHe],
+      },
+    };
+  });
+}
+
+export function updateStoryConfig(
+  db: AppDatabase,
+  patch: Partial<StoryConfig>
+): AppDatabase {
+  return saveDatabase({
+    ...db,
+    storyConfig: {
+      ...db.storyConfig,
+      ...patch,
+    },
+  });
+}
+
+export function startNewStorySeason(
+  db: AppDatabase,
+  activeCampaigns: SagaCampaignId[]
+): AppDatabase {
+  return saveDatabase({
+    ...db,
+    storyConfig: {
+      ...db.storyConfig,
+      activeCampaigns: activeCampaigns.length ? activeCampaigns : ['saga-hoopoe'],
+      seasonNumber: (db.storyConfig.seasonNumber || 1) + 1,
+    },
+    students: db.students.map((s) => ({
+      ...s,
+      storyProgress: {
+        ...s.storyProgress,
+        activeCampaignId: activeCampaigns[0] || 'saga-hoopoe',
+      },
+    })),
+  });
+}
+
+export function addUlpanWorksheetPack(
+  db: AppDatabase,
+  pack: UlpanWorksheetPack
+): AppDatabase {
+  return saveDatabase({
+    ...db,
+    ulpanWorksheets: [pack, ...(db.ulpanWorksheets || [])],
+  });
+}
+
+export function markWorksheetPackCompleted(
+  db: AppDatabase,
+  studentId: string,
+  packId: string
+): AppDatabase {
+  return saveDatabase({
+    ...db,
+    ulpanWorksheets: (db.ulpanWorksheets || []).map((w) =>
+      w.id === packId && !w.completedByStudentIds.includes(studentId)
+        ? { ...w, completedByStudentIds: [...w.completedByStudentIds, studentId] }
+        : w
+    ),
   });
 }
 
@@ -795,6 +1010,7 @@ export function recordPracticeResult(
     completedHolidayKey?: HolidayKey;
     resolvedErrorIds?: string[];
     completedUlpanBonusId?: string;
+    completedWorksheetId?: string;
   }
 ): { db: AppDatabase; coinsEarned: number; breakdownHe: string } {
   const target = db.students.find((s) => s.id === studentId);
@@ -891,6 +1107,10 @@ export function recordPracticeResult(
           : b
       ),
     });
+  }
+
+  if (params.completedWorksheetId) {
+    nextDb = markWorksheetPackCompleted(nextDb, studentId, params.completedWorksheetId);
   }
 
   return { db: nextDb, coinsEarned: coins, breakdownHe };

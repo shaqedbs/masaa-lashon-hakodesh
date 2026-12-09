@@ -1,7 +1,16 @@
 import React, { useState } from 'react';
-import { ArrowRight, Check, ShoppingBag, Sparkles } from 'lucide-react';
-import type { AvatarConfig, StudentProfile, TeacherVoucherDefinition } from '../types/models';
+import { ArrowRight, Check, ShoppingBag, Sparkles, Lock } from 'lucide-react';
+import type {
+  AvatarConfig,
+  BaseAvatarId,
+  StudentProfile,
+  TeacherVoucherDefinition,
+  WearableHatId,
+  WearableScarfId,
+  WearableSunglassesId,
+} from '../types/models';
 import { filterCatalogByGender, type ShopItem } from '../data/shopCatalog';
+import { resolvePublicUrl } from '../services/speechEngine';
 import { ToraniAvatar } from './ToraniAvatar';
 
 interface ShopAndAvatarProps {
@@ -11,6 +20,7 @@ interface ShopAndAvatarProps {
   onUpdateAvatarFree: (nextAvatar: AvatarConfig) => void;
   onBuyItem: (item: ShopItem) => void;
   onRedeemVoucher: (voucher: TeacherVoucherDefinition) => void;
+  onOpenRashiAlbum?: () => void;
 }
 
 export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
@@ -20,30 +30,23 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
   onUpdateAvatarFree,
   onBuyItem,
   onRedeemVoucher,
+  onOpenRashiAlbum,
 }) => {
-  const [tab, setTab] = useState<'kippah_hair' | 'clothes_props' | 'room_companions' | 'powerups_vouchers'>('kippah_hair');
+  const [tab, setTab] = useState<'base' | 'wearables' | 'extras'>('wearables');
   const [statusMsg, setStatusMsg] = useState('');
 
   const catalog = filterCatalogByGender(student.gender);
 
   const isEquipped = (item: ShopItem): boolean => {
     switch (item.slot) {
-      case 'kippah':
-        return student.avatar.kippah === item.value;
-      case 'hair':
-        return student.avatar.hairStyle === item.value;
-      case 'peyot':
-        return student.avatar.peyot === item.value;
-      case 'shirt':
-        return student.avatar.shirt === item.value;
-      case 'tzitzit':
-        return student.avatar.tzitzitOut === (item.value === 'true');
-      case 'glasses':
-        return student.avatar.glasses === item.value;
-      case 'accessory':
-        return student.avatar.accessory === item.value;
-      case 'companion':
-        return student.avatar.companion === item.value;
+      case 'baseAvatar':
+        return student.avatar.baseAvatarId === item.value;
+      case 'hat':
+        return student.avatar.hat === item.value;
+      case 'sunglasses':
+        return student.avatar.sunglasses === item.value;
+      case 'scarf':
+        return student.avatar.scarf === item.value;
       case 'room':
         return student.avatar.roomTheme === item.value;
       default:
@@ -53,24 +56,20 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
 
   const applyItem = (item: ShopItem) => {
     const av = { ...student.avatar };
-    if (item.slot === 'kippah') av.kippah = item.value as AvatarConfig['kippah'];
-    if (item.slot === 'hair') av.hairStyle = item.value as AvatarConfig['hairStyle'];
-    if (item.slot === 'peyot') av.peyot = item.value as AvatarConfig['peyot'];
-    if (item.slot === 'shirt') av.shirt = item.value as AvatarConfig['shirt'];
-    if (item.slot === 'tzitzit') av.tzitzitOut = !av.tzitzitOut;
-    if (item.slot === 'glasses') av.glasses = item.value as AvatarConfig['glasses'];
-    if (item.slot === 'accessory') av.accessory = item.value as AvatarConfig['accessory'];
-    if (item.slot === 'companion') av.companion = item.value as AvatarConfig['companion'];
+    if (item.slot === 'baseAvatar') av.baseAvatarId = item.value as BaseAvatarId;
+    if (item.slot === 'hat') av.hat = item.value as WearableHatId;
+    if (item.slot === 'sunglasses') av.sunglasses = item.value as WearableSunglassesId;
+    if (item.slot === 'scarf') av.scarf = item.value as WearableScarfId;
     if (item.slot === 'room') av.roomTheme = item.value as AvatarConfig['roomTheme'];
     onUpdateAvatarFree(av);
-    setStatusMsg(`✨ הותאם בהצלחה: ${item.title}`);
+    setStatusMsg(`✨ הותאם על הדמות: ${item.title}`);
   };
 
   const handleAction = (item: ShopItem) => {
     const owned = item.cost === 0 || student.ownedItemIds.includes(item.id);
     if (item.slot === 'powerup') {
       if (student.effortCoins < item.cost) {
-        setStatusMsg('אין עדיין מספיק מטבעות — שחק עוד משימה אחת!');
+        setStatusMsg(`חסרים לך עוד ${item.cost - student.effortCoins} מטבעות לכלי העזר — כל תרגול מקרב אותך!`);
         return;
       }
       onBuyItem(item);
@@ -82,25 +81,124 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
       applyItem(item);
     } else {
       if (student.effortCoins < item.cost) {
-        setStatusMsg(`חסרים לך עוד ${item.cost - student.effortCoins} מטבעות לפריט הזה!`);
+        setStatusMsg(`חסרים לך עוד ${item.cost - student.effortCoins} מטבעות עבור "${item.title}"!`);
         return;
       }
       onBuyItem(item);
-      setStatusMsg(`🎉 תתחדש! רכשת והלבשת: ${item.title}`);
+      setStatusMsg(`🎉 תתחדש! הפריט "${item.title}" התלבש מיד על הדמות שלך!`);
     }
   };
 
-  const filteredItems = catalog.filter((item) => {
-    if (tab === 'kippah_hair') return item.slot === 'kippah' || item.slot === 'hair' || item.slot === 'peyot';
-    if (tab === 'clothes_props') return item.slot === 'shirt' || item.slot === 'tzitzit' || item.slot === 'glasses' || item.slot === 'accessory';
-    if (tab === 'room_companions') return item.slot === 'companion' || item.slot === 'room';
-    return item.slot === 'powerup';
-  });
+  const baseItems = catalog.filter((i) => i.slot === 'baseAvatar');
+  const hatItems = catalog.filter((i) => i.slot === 'hat');
+  const shadeItems = catalog.filter((i) => i.slot === 'sunglasses');
+  const scarfItems = catalog.filter((i) => i.slot === 'scarf');
+  const extraItems = catalog.filter((i) => i.slot === 'room' || i.slot === 'powerup');
 
-  const companionLabels: Record<AvatarConfig['companion'], string> = {
-    hoopoe: '🐦 הדוכיפת החכמה',
-    dove: '🕊️ יונת השלום',
-    gazelle: '🦌 הצבי הארצישראלי',
+  const renderWearableCard = (item: ShopItem) => {
+    const owned = item.cost === 0 || student.ownedItemIds.includes(item.id);
+    const equipped = isEquipped(item);
+    const canAfford = student.effortCoins >= item.cost;
+    const pct = item.cost > 0 ? Math.min(100, Math.round((student.effortCoins / item.cost) * 100)) : 100;
+
+    return (
+      <div
+        key={item.id}
+        className="game-card"
+        style={{
+          padding: '0.95rem',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: '0.6rem',
+          borderColor: equipped ? 'var(--teal-primary)' : undefined,
+          background: equipped ? '#F0FDFA' : '#FFFFFF',
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+            {item.badge ? (
+              <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
+                {item.badge}
+              </span>
+            ) : (
+              <span />
+            )}
+            <span style={{ fontWeight: 800, color: item.cost === 0 ? 'var(--teal-primary)' : '#B45309', fontSize: '0.9rem' }}>
+              {item.cost === 0 ? 'חינם' : `🪙 ${item.cost}`}
+            </span>
+          </div>
+
+          {item.previewImg && (
+            <div
+              style={{
+                width: '100%',
+                height: 110,
+                borderRadius: 14,
+                background: item.slot === 'baseAvatar' ? '#FEF3C7' : 'linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                marginBottom: '0.5rem',
+              }}
+            >
+              <img
+                src={resolvePublicUrl(item.previewImg)}
+                alt={item.title}
+                style={{
+                  maxHeight: item.slot === 'baseAvatar' ? '100%' : '86%',
+                  maxWidth: item.slot === 'baseAvatar' ? '100%' : '86%',
+                  objectFit: item.slot === 'baseAvatar' ? 'cover' : 'contain',
+                  width: item.slot === 'baseAvatar' ? '100%' : 'auto',
+                  height: item.slot === 'baseAvatar' ? '100%' : 'auto',
+                }}
+              />
+            </div>
+          )}
+
+          <h3 style={{ fontSize: '1rem', color: 'var(--text-ink)', marginBottom: '0.2rem' }}>{item.title}</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>{item.subtitle}</p>
+        </div>
+
+        <div>
+          {!owned && item.cost > 0 && !canAfford && (
+            <div style={{ marginBottom: '0.45rem' }}>
+              <div style={{ height: 7, background: '#E2E8F0', borderRadius: 999, overflow: 'hidden' }}>
+                <div style={{ width: `${pct}%`, height: '100%', background: '#F59E0B', borderRadius: 999 }} />
+              </div>
+              <div style={{ fontSize: '0.75rem', color: '#92400E', marginTop: '0.2rem', fontWeight: 700 }}>
+                חסרים עוד {item.cost - student.effortCoins} 🪙 להשגה
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={equipped ? 'btn-soft' : owned ? 'btn-primary' : canAfford ? 'btn-gold' : 'btn-soft'}
+            disabled={equipped}
+            onClick={() => handleAction(item)}
+            style={{ width: '100%', fontSize: '0.9rem' }}
+          >
+            {equipped ? (
+              <>
+                <Check size={16} aria-hidden="true" />
+                מולבש עליך כעת
+              </>
+            ) : owned ? (
+              'הלבש על הדמות'
+            ) : canAfford ? (
+              `קנה והלבש (🪙 ${item.cost})`
+            ) : (
+              <>
+                <Lock size={15} aria-hidden="true" />
+                צבור עוד מטבעות
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -111,186 +209,167 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
           חזרה למפה
         </button>
         <div className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.95rem' }}>
-          🪙 יתרת מטבעות המאמץ שלך: <strong>{student.effortCoins}</strong>
+          🪙 מטבעות המאמץ שלך: <strong>{student.effortCoins}</strong>
         </div>
       </div>
 
       {/* Live Preview Stage */}
       <section className="game-card" style={{ background: 'linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%)' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'center' }}>
-          <div style={{ textAlign: 'center' }}>
-            <ToraniAvatar avatar={student.avatar} size={160} showRoom />
-            <div style={{ marginTop: '0.45rem', fontSize: '0.84rem', fontWeight: 700, color: 'var(--teal-ink)' }}>
-              מלווה: {companionLabels[student.avatar.companion]} • 📚 {student.completedPassages.length} ספרים על המדף
-            </div>
-          </div>
-
-          <div style={{ flex: 1, minWidth: 230 }}>
-            <h1 style={{ fontSize: '1.38rem', color: 'var(--teal-dark)', marginBottom: '0.35rem' }}>
-              סטודיו האווטאר והחנות של {student.name}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.4rem', alignItems: 'center' }}>
+          <ToraniAvatar avatar={student.avatar} size={172} showRoom />
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <h1 style={{ fontSize: '1.45rem', color: 'var(--teal-dark)', marginBottom: '0.3rem' }}>
+              הסטודיו והחנות של {student.name}
             </h1>
-            <p style={{ margin: '0 0 0.85rem', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-              התאם את הכיפה, הפאות, הציציות בחוץ, חדר החוקר והכלים — מותאם ב-100% לאווירה התורנית שלנו.
+            <p style={{ margin: '0 0 0.75rem', color: 'var(--text-muted)', fontSize: '0.94rem' }}>
+              בחר את המראה הכללי שלך בחינם, והשתמש במטבעות הלמידה כדי להלביש ישירות על הדמות כובעים, משקפי שמש וצעיפים!
             </p>
-
-            {/* Quick skin, hair color & tzitzit controls */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.84rem', fontWeight: 700 }}>גוון עור:</span>
-                {(['#F6D2B5', '#E5B48C', '#C88E63', '#8D5B3C'] as const).map((tone) => (
-                  <button
-                    key={tone}
-                    type="button"
-                    aria-label="גוון עור"
-                    onClick={() => onUpdateAvatarFree({ ...student.avatar, skinTone: tone })}
-                    style={{
-                      width: 28,
-                      height: 28,
-                      minBlockSize: 28,
-                      minInlineSize: 28,
-                      borderRadius: '50%',
-                      background: tone,
-                      border: student.avatar.skinTone === tone ? '3px solid var(--teal-primary)' : '1.5px solid #94A3B8',
-                    }}
-                  />
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.84rem', fontWeight: 700 }}>צבע שיער:</span>
-                {(['#1E1B18', '#4A3222', '#7C4F2B', '#B88340'] as const).map((hc) => (
-                  <button
-                    key={hc}
-                    type="button"
-                    aria-label="צבע שיער"
-                    onClick={() => onUpdateAvatarFree({ ...student.avatar, hairColor: hc })}
-                    style={{
-                      width: 28,
-                      height: 28,
-                      minBlockSize: 28,
-                      minInlineSize: 28,
-                      borderRadius: '50%',
-                      background: hc,
-                      border: student.avatar.hairColor === hc ? '3px solid var(--gold-primary)' : '1.5px solid #94A3B8',
-                    }}
-                  />
-                ))}
-              </div>
-
-              <button
-                type="button"
-                className={student.avatar.tzitzitOut ? 'btn-primary' : 'btn-soft'}
-                style={{ padding: '0.35rem 0.75rem', fontSize: '0.84rem' }}
-                onClick={() => onUpdateAvatarFree({ ...student.avatar, tzitzitOut: !student.avatar.tzitzitOut })}
-              >
-                {student.avatar.tzitzitOut ? '✓ ציציות בחוץ' : 'ציציות בפנים'}
-              </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: onOpenRashiAlbum ? '0.8rem' : 0 }}>
+              <span className="pill-badge" style={{ background: '#E0F2FE', color: '#0369A1' }}>
+                ⏱️ עצור רגע: {student.powerUps.freezeTimer}
+              </span>
+              <span className="pill-badge" style={{ background: '#EDE9FE', color: '#5B21B6' }}>
+                🔍 זכוכית ניקוד: {student.powerUps.nikudLens}
+              </span>
             </div>
+            {onOpenRashiAlbum && (
+              <button type="button" className="btn-gold" onClick={onOpenRashiAlbum}>
+                <Sparkles size={17} aria-hidden="true" />
+                לאלבום קלפי חבורת רש״י והעלילה ←
+              </button>
+            )}
           </div>
         </div>
-        {statusMsg && (
-          <div className="anim-pop" style={{ marginTop: '0.85rem', padding: '0.55rem 0.9rem', borderRadius: 12, background: '#DCFCE7', color: '#166534', fontWeight: 700 }}>
-            {statusMsg}
-          </div>
-        )}
       </section>
 
-      {/* Shop Category Tabs */}
+      {statusMsg && (
+        <div
+          className="anim-pop"
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: 16,
+            background: '#DCFCE7',
+            border: '2px solid #86EFAC',
+            color: '#166534',
+            fontWeight: 700,
+          }}
+        >
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Tabs */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-        {(
-          [
-            { id: 'kippah_hair', label: '🧢 כיפות, תסרוקות ופאות' },
-            { id: 'clothes_props', label: '👕 בגדים, ציציות ואביזרים' },
-            { id: 'room_companions', label: '🏞️ נוף וחיות כשרות' },
-            { id: 'powerups_vouchers', label: '🎁 כלי עזר וצ׳ופרים מהמורה' },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={tab === t.id ? 'btn-primary' : 'btn-soft'}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
+        <button type="button" className={tab === 'base' ? 'btn-primary' : 'btn-soft'} onClick={() => setTab('base')}>
+          🧑 מראה כללי (חינם לבחירה)
+        </button>
+        <button type="button" className={tab === 'wearables' ? 'btn-primary' : 'btn-soft'} onClick={() => setTab('wearables')}>
+          🧢 כובעים, משקפיים וצעיפים
+        </button>
+        <button type="button" className={tab === 'extras' ? 'btn-primary' : 'btn-soft'} onClick={() => setTab('extras')}>
+          📜 רקעים, כלי עזר וצ׳ופרים
+        </button>
       </div>
 
-      {/* Items Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '0.85rem' }}>
-        {filteredItems.map((item) => {
-          const owned = item.cost === 0 || student.ownedItemIds.includes(item.id);
-          const equipped = isEquipped(item);
-          return (
-            <div key={item.id} className="game-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.65rem', borderColor: equipped ? 'var(--teal-primary)' : undefined }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
-                  <strong style={{ fontSize: '1.03rem', color: 'var(--teal-dark)' }}>{item.title}</strong>
-                  {item.badge && (
-                    <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)' }}>{item.subtitle}</p>
-              </div>
-
-              {item.slot === 'powerup' ? (
-                <button type="button" className="btn-gold" onClick={() => handleAction(item)}>
-                  <ShoppingBag size={16} aria-hidden="true" />
-                  קנה עוד ({item.cost} 🪙) • יש לך {item.value === 'freezeTimer' ? student.powerUps.freezeTimer : student.powerUps.nikudLens}
-                </button>
-              ) : equipped ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.55rem', borderRadius: 12, background: 'var(--teal-soft)', color: 'var(--teal-dark)', fontWeight: 700 }}>
-                  <Check size={17} aria-hidden="true" />
-                  נבחר כעת
-                </div>
-              ) : owned ? (
-                <button type="button" className="btn-soft" onClick={() => handleAction(item)}>
-                  הלבש / בחר (שלך!)
-                </button>
-              ) : (
-                <button type="button" className="btn-gold" onClick={() => handleAction(item)}>
-                  <Sparkles size={16} aria-hidden="true" />
-                  קנה ב-{item.cost} 🪙
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Discreet Teacher Personal Vouchers */}
-      {tab === 'powerups_vouchers' && (
-        <section className="game-card" style={{ background: '#F0F9FF', borderColor: '#BAE6FD' }}>
-          <h2 style={{ fontSize: '1.15rem', color: '#0369A1', marginBottom: '0.35rem' }}>
-            📜 צ׳ופרים אישיים מהמורה (נמסרים בשקט ובכבוד — ללא תחרות פומבית בכיתה)
-          </h2>
-          <p style={{ margin: '0 0 0.85rem', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-            כשתזמין שובר, המורה יקבל התראה אישית ויוכל לשלוח מכתב שבח הביתה או להעניק את הצ׳ופר בעדינות.
+      {tab === 'base' && (
+        <section>
+          <p style={{ margin: '0 0 0.8rem', color: 'var(--text-muted)' }}>
+            כל 6 הדמויות המאוירות פתוחות לבחירה בחינם — האביזרים שתקנה יתלבשו אוטומטית על הדמות שתבחר!
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))', gap: '0.75rem' }}>
-            {vouchers.map((v) => (
-              <div key={v.id} style={{ background: '#FFFFFF', borderRadius: 16, padding: '0.9rem', border: '1.5px solid #BAE6FD', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.6rem' }}>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>{v.icon} {v.title}</div>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{v.description}</p>
-                </div>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={student.effortCoins < v.cost}
-                  onClick={() => {
-                    onRedeemVoucher(v);
-                    setStatusMsg(`🎉 הבקשה ל"${v.title}" נשלחה בשקט למורה!`);
-                  }}
-                >
-                  בקש שובר ({v.cost} 🪙)
-                </button>
-              </div>
-            ))}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.85rem' }}>
+            {baseItems.map(renderWearableCard)}
           </div>
         </section>
+      )}
+
+      {tab === 'wearables' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <section>
+            <h2 style={{ fontSize: '1.15rem', color: 'var(--teal-dark)', marginBottom: '0.6rem' }}>
+              🧢 כובעים ישראליים וחורפיים
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: '0.85rem' }}>
+              {hatItems.map(renderWearableCard)}
+            </div>
+          </section>
+
+          <section>
+            <h2 style={{ fontSize: '1.15rem', color: 'var(--teal-dark)', marginBottom: '0.6rem' }}>
+              🕶️ משקפי שמש
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: '0.85rem' }}>
+              {shadeItems.map(renderWearableCard)}
+            </div>
+          </section>
+
+          <section>
+            <h2 style={{ fontSize: '1.15rem', color: 'var(--teal-dark)', marginBottom: '0.6rem' }}>
+              🧣 צעיפים סרוגים
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: '0.85rem' }}>
+              {scarfItems.map(renderWearableCard)}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === 'extras' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.85rem' }}>
+            {extraItems.map(renderWearableCard)}
+          </section>
+
+          <section className="game-card" style={{ borderColor: '#FDE68A', background: '#FFFDF7' }}>
+            <h2 style={{ fontSize: '1.18rem', color: '#92400E', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <ShoppingBag size={20} aria-hidden="true" />
+              צ׳ופרים אישיים מהמורה (נמסרים בשקט ובעדינות)
+            </h2>
+            <p style={{ margin: '0 0 0.85rem', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+              כשצוברים הרבה מטבעות של התמדה, אפשר להזמין צ׳ופר אישי שמחזק אותך בלי להביך אף אחד בכיתה.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.85rem' }}>
+              {vouchers.map((v) => {
+                const canAfford = student.effortCoins >= v.cost;
+                return (
+                  <div
+                    key={v.id}
+                    style={{
+                      background: '#FFFFFF',
+                      border: '1.5px solid #FDE68A',
+                      borderRadius: 16,
+                      padding: '1rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '0.7rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '1.8rem' }}>{v.icon}</div>
+                      <h3 style={{ fontSize: '1.02rem', color: '#78350F', margin: '0.2rem 0' }}>{v.title}</h3>
+                      <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>{v.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className={canAfford ? 'btn-gold' : 'btn-soft'}
+                      onClick={() => {
+                        if (!canAfford) {
+                          setStatusMsg(`חסרים עוד ${v.cost - student.effortCoins} מטבעות לצ׳ופר "${v.title}"!`);
+                          return;
+                        }
+                        onRedeemVoucher(v);
+                        setStatusMsg(`🎉 הבקשה לצ׳ופר "${v.title}" נשלחה בשקט למורה!`);
+                      }}
+                    >
+                      <Sparkles size={15} aria-hidden="true" />
+                      ממש צ׳ופר (🪙 {v.cost})
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

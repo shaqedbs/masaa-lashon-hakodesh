@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Volume2, Sparkles, ArrowLeft } from 'lucide-react';
 import type { FrenchLiteracy, MasteryAxes, StationNumber, StudentProfile, UlpanStage } from '../types/models';
 import { evaluatePlacementQuest } from '../services/adaptiveEngine';
-import { playFrenchAudio, playItemAudio } from '../services/speechEngine';
+import { playFrenchAudio } from '../services/speechEngine';
 import { STATION_META } from '../data/i18nGender';
 import { HoopoeMascot } from './HoopoeMascot';
 
@@ -17,49 +17,49 @@ interface PlacementQuestProps {
   }) => void;
 }
 
-interface PlacementQuestion {
+export interface PlacementQuestion {
   id: string;
   axis: keyof MasteryAxes;
   level: number;
-  audioItemId?: string;
-  frKey?: string;
+  frQuestionKey: string;
   promptNikud: string;
-  helperFr?: string;
+  questionFr: string;
   options: string[];
   correctIdx: number;
 }
 
-const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
+/**
+ * שאלון הגילוי: ללא שום הכוונה בשמע בעברית שעלולה לחשוף את התשובה!
+ * התלמיד קורא בעברית ויכול לשמוע אך ורק את הנחיית השאלה בצרפתית.
+ */
+export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
   {
     id: 'pq-1',
     axis: 'decoding',
     level: 1,
-    audioItemId: 'rd-01',
-    frKey: 'rd-01',
-    promptNikud: 'הַקְשֵׁב לַמִּלָּה וּבְחַר אֶת הַמִּלָּה הַנְּכוֹנָה:',
-    helperFr: 'du lait',
-    options: ['חָלָב', 'כֶּלֶב', 'חֵלֶב', 'כָּלָב'],
-    correctIdx: 0,
+    frQuestionKey: 'pq_q1_fr',
+    promptNikud: 'קְרָא וּבְחַר אֵיזוֹ מִלָּה הִיא הַמַּשְׁקֶה הַלָּבָן שֶׁשּׁוֹתִים בַּבֹּקֶר 🥛:',
+    questionFr: 'Choisis le mot hébreu écrit qui désigne la boisson blanche du matin.',
+    options: ['כֶּלֶב', 'חָלָב', 'חֵלֶב', 'כָּלָב'],
+    correctIdx: 1,
   },
   {
     id: 'pq-2',
     axis: 'decoding',
     level: 3,
-    audioItemId: 'rd-11',
-    frKey: 'rd-11',
-    promptNikud: 'הַקְשֵׁב טוֹב: אֵיזוֹ מִלָּה פֵּרוּשָׁהּ "מִתּוֹךְ הַכִּתָּה"?',
-    helperFr: 'de la classe',
-    options: ['מֵהַכִּתָּה', 'בַּכִּתָּה', 'לַכִּתָּה', 'כְּכִתָּה'],
-    correctIdx: 0,
+    frQuestionKey: 'pq_q2_fr',
+    promptNikud: 'קְרָא וּבְחַר: אֵיזוֹ מִלָּה פֵּרוּשָׁהּ "מִתּוֹךְ הַכִּתָּה"?',
+    questionFr: 'Lequel de ces mots écrits en hébreu signifie « de l’intérieur de la classe » ?',
+    options: ['בַּכִּתָּה', 'לַכִּתָּה', 'מֵהַכִּתָּה', 'כַּכִּתָּה'],
+    correctIdx: 2,
   },
   {
     id: 'pq-3',
     axis: 'vocabulary',
     level: 1,
-    audioItemId: 'voc-01',
-    frKey: 'voc-01',
-    promptNikud: 'בַּמֶּה כּוֹתְבִים הַתַּלְמִידִים בַּכִּתָּה?',
-    helperFr: 'un cahier',
+    frQuestionKey: 'pq_q3_fr',
+    promptNikud: 'בַּמֶּה כּוֹתְבִים הַתַּלְמִידִים בַּכִּתָּה? 📓',
+    questionFr: 'Dans quoi écrivent les élèves en classe ? Lis et choisis le bon mot.',
     options: ['מַחְבֶּרֶת', 'מִטְרִיָּה', 'סֻכָּה', 'תֵּבָה'],
     correctIdx: 0,
   },
@@ -67,26 +67,29 @@ const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     id: 'pq-4',
     axis: 'vocabulary',
     level: 3,
-    audioItemId: 'fg-02',
-    frKey: 'fg-02',
-    promptNikud: 'בְּחַר אֶת הַמִּשְׁפָּט הַנָּכוֹן לַמִּלָּה "שֶׁמֶשׁ":',
-    helperFr: 'le soleil (féminin en hébreu)',
-    options: ['הַשֶּׁמֶשׁ הַחַמָּה זוֹרַחַת', 'הַשֶּׁמֶשׁ הַחַם זוֹרֵחַ', 'הַשֶּׁמֶשׁ גְּדוֹלִים'],
-    correctIdx: 0,
+    frQuestionKey: 'pq_q4_fr',
+    promptNikud: 'בְּחַר אֶת הַמִּשְׁפָּט הַנָּכוֹן לַמִּלָּה "שֶׁמֶשׁ" ☀️:',
+    questionFr: 'Choisis la phrase écrite avec le bon accord pour le mot soleil en hébreu.',
+    options: ['הַשֶּׁמֶשׁ הַחַם זוֹרֵחַ', 'הַשֶּׁמֶשׁ גְּדוֹלִים', 'הַשֶּׁמֶשׁ הַחַמָּה זוֹרַחַת'],
+    correctIdx: 2,
   },
   {
     id: 'pq-5',
     axis: 'comprehension',
     level: 2,
+    frQuestionKey: 'pq_q5_fr',
     promptNikud: 'קְרָא: "בַּחֹרֶף יוֹרֵד גֶּשֶׁם, וּבְנֵי יִשְׂרָאֵל מוֹדִים לַה׳ שֶׁמַּשְׁקֶה אֶת הַשָּׂדוֹת." מַדּוּעַ מוֹדִים עַל הַגֶּשֶׁם?',
-    options: ['כִּי הוּא מַשְׁקֶה אֶת הַשָּׂדוֹת', 'כִּי אֵין שֶׁמֶשׁ', 'כִּי הַגֶּשֶׁם חַם'],
-    correctIdx: 0,
+    questionFr: 'Lis le court texte hébreu et indique pourquoi on remercie pour la pluie.',
+    options: ['כִּי אֵין שֶׁמֶשׁ', 'כִּי הוּא מַשְׁקֶה אֶת הַשָּׂדוֹת', 'כִּי הַגֶּשֶׁם חַם'],
+    correctIdx: 1,
   },
   {
     id: 'pq-6',
     axis: 'comprehension',
     level: 4,
+    frQuestionKey: 'pq_q6_fr',
     promptNikud: 'קְרָא: "החסידות מנצלות זרמי אוויר חם כדי לדאות לגובה בלי להתעייף." מה היתרון של הדאייה?',
+    questionFr: 'Lis la phrase sur les cigognes et choisis l’avantage du vol plané.',
     options: ['הן חוסכות כוח ומתקדמות בלי להתעייף', 'הן ישנות באוויר', 'הן מחפשות שלג'],
     correctIdx: 0,
   },
@@ -94,21 +97,21 @@ const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     id: 'pq-7',
     axis: 'expression',
     level: 2,
-    audioItemId: 'sent-01',
-    frKey: 'sent-01',
+    frQuestionKey: 'pq_q7_fr',
     promptNikud: 'אֵיזֶה מִשְׁפָּט כָּתוּב בְּעִבְרִית נְכוֹנָה?',
-    helperFr: 'J’ouvre le Houmash (avec את)',
-    options: ['אֲנִי פּוֹתֵחַ אֶת הַחֻמָּשׁ', 'אֲנִי פּוֹתֵחַ לַחֻמָּשׁ', 'אֲנִי יֵשׁ לִי חֻמָּשׁ'],
-    correctIdx: 0,
+    questionFr: 'Laquelle de ces phrases écrites en hébreu est correctement formulée ?',
+    options: ['אֲנִי פּוֹתֵחַ לַחֻמָּשׁ', 'אֲנִי יֵשׁ לִי חֻמָּשׁ', 'אֲנִי פּוֹתֵחַ אֶת הַחֻמָּשׁ'],
+    correctIdx: 2,
   },
   {
     id: 'pq-8',
     axis: 'expression',
     level: 4,
-    audioItemId: 'sent-08',
+    frQuestionKey: 'pq_q8_fr',
     promptNikud: 'איך ישראלי אומר בבוקר שהוא נוסע באוטובוס?',
-    options: ['אני עולה על האוטובוס לבית הספר', 'אני לוקח את האוטובוס לבית הספר', 'אני פותח את האוטובוס'],
-    correctIdx: 0,
+    questionFr: 'Comment dit-on naturellement en hébreu qu’on prend le bus le matin ?',
+    options: ['אני פותח את האוטובוס לבית הספר', 'אני עולה על האוטובוס לבית הספר', 'אני לוקח את האוטובוס לבית הספר'],
+    correctIdx: 1,
   },
 ];
 
@@ -145,7 +148,6 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
             </button>
           </div>
 
-          {/* Written French prompt WITHOUT TTS so it tests real French reading */}
           <div dir="ltr" style={{ background: '#F0F9FF', border: '2px solid #BAE6FD', borderRadius: 16, padding: '1rem', textAlign: 'center', fontSize: '1.45rem', fontWeight: 800, color: '#0369A1', marginBottom: '1rem' }}>
             « Le soleil brille »
           </div>
@@ -191,33 +193,44 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
     );
   }
 
-  // Phase 1: Check whether student knows basic Hebrew reading or is Pre-Reader (Olim)
+  // Phase 1: Check basic Hebrew reading WITHOUT reading the answer aloud!
   if (phase === 'hebrew_basic') {
+    const basicQuestionFr = 'Lis les trois mots écrits en hébreu et choisis celui qui correspond à l’image de la maison.';
     return (
       <div style={{ maxWidth: 700, marginInline: 'auto', padding: '1.5rem 1rem' }}>
         <div className="game-card" style={{ marginBottom: '1rem' }}>
           <HoopoeMascot
             mood="encouraging"
             size={74}
-            message="מְצֻיָּן! עַכְשָׁו נִבְדֹּק בְּכֵיף אֶת הַקְּרִיאָה בְּעִבְרִית:"
+            message="מְצֻיָּן! עַכְשָׁו נִבְדֹּק קְרִיאָה עַצְמָאִית (הַמַּחְשֵׁב לֹא יַקְרִיא אֶת הַתְּשׁוּבָה):"
           />
         </div>
 
         <div className="game-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.9rem' }}>
-            <h2 className="nikud-text" style={{ fontSize: '1.25rem', color: 'var(--teal-dark)' }}>
-              הַקְשֵׁב לַמִּלָּה וּבְחַר אֵיזוֹ מִלָּה כְּתוּבָה "שָׁלוֹם":
+            <h2 className="nikud-text" style={{ fontSize: '1.3rem', color: 'var(--teal-dark)' }}>
+              קְרָא וּבְחַר אֶת הַמִּלָּה הַמַּתְאִימָה לַתְּמוּנָה 🏠:
             </h2>
-            <button type="button" className="btn-gold" onClick={() => void playItemAudio('sv-01', student.audioPrefs, 'שָׁלוֹם')}>
-              <Volume2 size={17} /> הַשְׁמַע
+            <button
+              type="button"
+              className="btn-soft"
+              onClick={() => void playFrenchAudio('pq_basic_fr', student.audioPrefs, basicQuestionFr)}
+            >
+              <Volume2 size={16} /> 🇫🇷 שמע הסבר לשאלה בצרפתית
             </button>
           </div>
 
+          {frenchLiteracy === 'reads_french' && (
+            <p dir="ltr" style={{ margin: '0 0 0.85rem', fontSize: '0.92rem', color: '#0369A1', fontWeight: 600 }}>
+              🇫🇷 {basicQuestionFr}
+            </p>
+          )}
+
           <div className="options-grid" style={{ marginBottom: '1rem' }}>
             {[
-              { word: 'שָׁלוֹם', ok: true },
-              { word: 'בֹּקֶר', ok: false },
               { word: 'מַיִם', ok: false },
+              { word: 'בַּיִת', ok: true },
+              { word: 'סֵפֶר', ok: false },
             ].map((opt) => (
               <button
                 key={opt.word}
@@ -336,41 +349,25 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
       </div>
 
       <div className="game-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-          <div>
-            <h2 className="nikud-text" style={{ fontSize: '1.35rem', color: 'var(--text-ink)' }}>
-              {q.promptNikud}
-            </h2>
-            {q.frKey && (
-              <div style={{ marginTop: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                {frenchLiteracy === 'reads_french' && q.helperFr && (
-                  <span dir="ltr" style={{ fontSize: '0.88rem', color: '#0369A1', fontWeight: 600 }}>
-                    🇫🇷 {q.helperFr}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="btn-soft"
-                  style={{ padding: '0.25rem 0.6rem', fontSize: '0.82rem' }}
-                  onClick={() => void playFrenchAudio(q.frKey!, student.audioPrefs, q.helperFr)}
-                >
-                  <Volume2 size={14} /> 🇫🇷 שמע בצרפתית
-                </button>
-              </div>
+        <div style={{ marginBottom: '1rem' }}>
+          <h2 className="nikud-text" style={{ fontSize: '1.35rem', color: 'var(--text-ink)' }}>
+            {q.promptNikud}
+          </h2>
+          <div style={{ marginTop: '0.55rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {frenchLiteracy === 'reads_french' && (
+              <span dir="ltr" style={{ fontSize: '0.9rem', color: '#0369A1', fontWeight: 600 }}>
+                🇫🇷 {q.questionFr}
+              </span>
             )}
-          </div>
-          {q.audioItemId && (
             <button
               type="button"
-              className="btn-gold"
-              onClick={() => void playItemAudio(q.audioItemId!, student.audioPrefs)}
-              aria-label="האזן להקראה"
-              style={{ flexShrink: 0 }}
+              className="btn-soft"
+              style={{ padding: '0.3rem 0.7rem', fontSize: '0.84rem' }}
+              onClick={() => void playFrenchAudio(q.frQuestionKey, student.audioPrefs, q.questionFr)}
             >
-              <Volume2 size={18} aria-hidden="true" />
-              הַשְׁמַע
+              <Volume2 size={15} /> 🇫🇷 שמע הסבר לשאלה בצרפתית
             </button>
-          )}
+          </div>
         </div>
 
         <div className="options-grid">

@@ -15,6 +15,7 @@ import {
 } from '../adaptiveEngine';
 import { DEFAULT_AUDIO_PREFS, DEFAULT_BOYS_AVATAR } from '../dataStore';
 import { resolvePublicUrl } from '../speechEngine';
+import { analyzeHebrewWorksheetText } from '../worksheetAnalyzer';
 import type { StudentProfile } from '../../types/models';
 import { g } from '../../data/i18nGender';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
@@ -22,6 +23,8 @@ import { VOCAB_BANK } from '../../data/vocabBank';
 import { READING_DETECTIVE_BANK } from '../../data/readingDetectiveBank';
 import { SENTENCE_BANK } from '../../data/sentenceBank';
 import { PASSAGES_BANK } from '../../data/passagesBank';
+import { PLACEMENT_QUESTIONS } from '../../components/PlacementQuest';
+import { RASHI_EPISODES, RASHI_HEROES } from '../../data/rashiSagaBank';
 import {
   ULPAN_ALEFBET,
   ULPAN_MEANING_BRIDGE,
@@ -198,6 +201,7 @@ describe('Pre-generated Audio Manifest Completeness', () => {
       ...ULPAN_NIKKUD_SYLLABLES.map((x) => x.id),
       ...ULPAN_SURVIVAL_SPOKEN.map((x) => x.id),
       ...ULPAN_MEANING_BRIDGE.map((x) => x.id),
+      ...RASHI_HEROES.map((h) => h.id),
     ];
 
     for (const id of allItemIds) {
@@ -213,7 +217,18 @@ describe('Pre-generated Audio Manifest Completeness', () => {
       ...ULPAN_NIKKUD_SYLLABLES.map((x) => x.id),
       ...ULPAN_SURVIVAL_SPOKEN.map((x) => x.id),
       ...ULPAN_MEANING_BRIDGE.map((x) => x.id),
+      ...RASHI_HEROES.map((h) => h.id),
       'pq_intro_fr',
+      'pq_basic_fr',
+      'pq_q1_fr',
+      'pq_q2_fr',
+      'pq_q3_fr',
+      'pq_q4_fr',
+      'pq_q5_fr',
+      'pq_q6_fr',
+      'pq_q7_fr',
+      'pq_q8_fr',
+      'exit_confirm_fr',
     ];
     for (const id of expectedUlpanFrenchIds) {
       const rel = manifest.fr[id];
@@ -252,5 +267,64 @@ describe('Pre-generated Audio Manifest Completeness', () => {
     expect(resolvePublicUrl('https://example.com/a.mp3', '/masaa-lashon-hakodesh/')).toBe(
       'https://example.com/a.mp3'
     );
+  });
+
+  it('ensures Placement Quest exposes zero Hebrew answer spoilers and varies correct option slots', () => {
+    expect(PLACEMENT_QUESTIONS.length).toBe(8);
+    for (const q of PLACEMENT_QUESTIONS) {
+      expect('audioItemId' in q).toBe(false);
+      expect(typeof q.frQuestionKey).toBe('string');
+      expect(q.frQuestionKey.length).toBeGreaterThan(0);
+    }
+    expect(new Set(PLACEMENT_QUESTIONS.map((q) => q.correctIdx)).size).toBeGreaterThan(1);
+  });
+
+  it('includes complete 6-hero Rashi Club deck and 50 multi-month episodes across campaigns', () => {
+    expect(RASHI_HEROES.length).toBe(6);
+    expect(RASHI_EPISODES.length).toBe(50);
+    expect(RASHI_EPISODES.filter((e) => e.campaignId === 'saga-genizah').length).toBe(20);
+    expect(RASHI_EPISODES.filter((e) => e.campaignId === 'saga-hoopoe').length).toBe(12);
+    expect(RASHI_EPISODES.filter((e) => e.campaignId === 'hero-side').length).toBe(18);
+  });
+
+  it('ships all calibrated Nano Banana avatar portraits, wearables, and Rashi hero art on disk', () => {
+    const expectedImages = [
+      'avatars/base-1.webp',
+      'avatars/base-2.webp',
+      'avatars/base-3.webp',
+      'avatars/base-4.webp',
+      'avatars/base-5.webp',
+      'avatars/base-6.webp',
+      'wearables/hat-tembel.png',
+      'wearables/hat-explorer.png',
+      'wearables/hat-winter.png',
+      'wearables/shades-aviator.png',
+      'wearables/shades-sport.png',
+      'wearables/shades-round.png',
+      'wearables/scarf-blue.png',
+      'wearables/scarf-gold.png',
+      'wearables/scarf-forest.png',
+      'rashi/hero-dani.webp',
+      'rashi/hero-yosef.webp',
+      'rashi/hero-yehuda.webp',
+      'rashi/hero-shmuel.webp',
+      'rashi/hero-ariel.webp',
+      'rashi/hero-eitan.webp',
+    ];
+    for (const rel of expectedImages) {
+      const abs = path.resolve(process.cwd(), 'public/images', rel);
+      expect(fs.existsSync(abs), `Missing image asset ${abs}`).toBe(true);
+      expect(fs.statSync(abs).size).toBeGreaterThan(1000);
+    }
+  });
+
+  it('analyzes Hebrew worksheet text into focus letters, explanations, and similar-pattern words', () => {
+    const res = analyzeHebrewWorksheetText('שולחן כיסא ספר מחברת חלון', 'בדיקה');
+    expect(res.detectedLetters.length).toBeGreaterThanOrEqual(3);
+    expect(res.items.length).toBeGreaterThanOrEqual(4);
+    for (const item of res.items) {
+      expect(item.meaningHe.trim().length).toBeGreaterThan(0);
+      expect(item.similarWords.length).toBeGreaterThanOrEqual(1);
+    }
   });
 });

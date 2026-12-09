@@ -6,7 +6,7 @@ import { playFrenchAudio } from '../services/speechEngine';
 
 interface FrenchSupportPillProps {
   student: StudentProfile;
-  frKey: string;
+  frKey?: string;
   writtenFr?: string;
   isQuiz?: boolean;
   label?: string;
@@ -20,7 +20,7 @@ interface FrenchSupportPillProps {
  */
 export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
   student,
-  frKey,
+  frKey = '',
   writtenFr,
   isQuiz = false,
   label = 'הסבר בצרפתית',
