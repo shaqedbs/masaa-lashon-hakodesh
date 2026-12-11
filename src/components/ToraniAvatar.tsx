@@ -11,9 +11,10 @@ interface ToraniAvatarProps {
 
 const ROOM_FRAME_STYLES: Record<
   RoomTheme,
-  { border: string; shadow: string; badge: string; badgeColor: string; bgGrad: string }
+  { border: string; shadow: string; badge: string; badgeColor: string; bgGrad: string; img: string }
 > = {
   'jerusalem-window': {
+    img: '/images/rooms/room-jerusalem.webp',
     border: '#F59E0B',
     shadow: '0 8px 22px rgba(245, 158, 11, 0.25)',
     badge: 'ירושלים של זהב',
@@ -21,6 +22,7 @@ const ROOM_FRAME_STYLES: Record<
     bgGrad: 'linear-gradient(180deg, #E0F2FE 0%, #FEF3C7 100%)',
   },
   'galilee-window': {
+    img: '/images/rooms/room-galilee.webp',
     border: '#10B981',
     shadow: '0 8px 22px rgba(16, 185, 129, 0.24)',
     badge: 'הגליל והחולה',
@@ -28,6 +30,7 @@ const ROOM_FRAME_STYLES: Record<
     bgGrad: 'linear-gradient(180deg, #E0F2FE 0%, #DCFCE7 100%)',
   },
   'mediterranean-window': {
+    img: '/images/rooms/room-sea.webp',
     border: '#0284C7',
     shadow: '0 8px 22px rgba(2, 132, 199, 0.24)',
     badge: 'הים התיכון',
@@ -35,6 +38,7 @@ const ROOM_FRAME_STYLES: Record<
     bgGrad: 'linear-gradient(180deg, #BAE6FD 0%, #E0F2FE 100%)',
   },
   'shkediya-spring': {
+    img: '/images/rooms/room-shkediya.webp',
     border: '#EC4899',
     shadow: '0 8px 22px rgba(236, 72, 153, 0.22)',
     badge: 'פריחת השקדייה',
@@ -42,6 +46,7 @@ const ROOM_FRAME_STYLES: Record<
     bgGrad: 'linear-gradient(180deg, #FCE7F3 0%, #FDF2F8 100%)',
   },
   'chumash-gold': {
+    img: '/images/rooms/room-chumash.webp',
     border: '#7C3AED',
     shadow: '0 8px 22px rgba(124, 58, 237, 0.22)',
     badge: 'כתר תורה',
@@ -55,8 +60,8 @@ const COMPANION_BADGES: Record<
   { emoji?: string; img?: string; label: string; bg: string; border: string }
 > = {
   hoopoe: { img: '/images/companions/hoopoe.webp', label: 'דוכיפת חוקר', bg: '#FFFFFF', border: '#0D9488' },
-  dove: { emoji: '🕊️', label: 'יונת ירושלים', bg: '#F0F9FF', border: '#0284C7' },
-  gazelle: { emoji: '🦌', label: 'יעל עין גדי', bg: '#FFFBEB', border: '#D97706' },
+  dove: { img: '/images/companions/dove.webp', label: 'יונת ירושלים', bg: '#F0F9FF', border: '#0284C7' },
+  gazelle: { img: '/images/companions/gazelle.webp', label: 'יעל עין גדי', bg: '#FFFBEB', border: '#D97706' },
   'hoopoe-winter': { img: '/images/companions/hoopoe-winter.webp', label: 'דוכיפת החורף', bg: '#ECFEFF', border: '#0891B2' },
   'hoopoe-scholar': { img: '/images/companions/hoopoe-scholar.webp', label: 'דוכיפת תלמיד חכם', bg: '#F5F3FF', border: '#7C3AED' },
 };
@@ -73,6 +78,7 @@ export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
   const companionKey = avatar.companion || 'hoopoe';
   const companion = COMPANION_BADGES[companionKey] || COMPANION_BADGES.hoopoe;
 
+  const framed = showRoom && size >= 110;
   const radius = size <= 70 ? Math.round(size * 0.28) : 24;
 
   return (
@@ -95,19 +101,51 @@ export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
       role="img"
       aria-label={`אווטאר התלמיד (${companion.label})`}
     >
+      {framed && (
+        <img
+          src={resolvePublicUrl(room.img)}
+          alt=""
+          draggable={false}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            display: 'block',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
       {/* Clean Nano Banana Illustrated Base Portrait — zero floating stickers */}
       <img
         src={resolvePublicUrl(`/images/avatars/${baseId}.webp`)}
         alt="דמות התלמיד"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          display: 'block',
-          pointerEvents: 'none',
-        }}
+        style={
+          framed
+            ? {
+                position: 'absolute',
+                bottom: '6%',
+                left: '19%',
+                width: '62%',
+                height: '62%',
+                objectFit: 'cover',
+                borderRadius: 16,
+                border: '3px solid #fff',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.3)',
+                display: 'block',
+                pointerEvents: 'none',
+              }
+            : {
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+                pointerEvents: 'none',
+              }
+        }
       />
 
       {/* Learning Companion Corner Emblem (never overlaps face or neck) */}
