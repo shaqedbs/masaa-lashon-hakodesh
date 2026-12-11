@@ -167,7 +167,7 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
                 width: '100%',
                 height: 120,
                 borderRadius: 14,
-                background: '#FEF3C7',
+                background: item.slot === 'companion' ? 'linear-gradient(135deg, #FFFBEB 0%, #ECFEFF 100%)' : '#FEF3C7',
                 overflow: 'hidden',
                 marginBottom: '0.55rem',
               }}
@@ -175,7 +175,7 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
               <img
                 src={resolvePublicUrl(item.previewImg)}
                 alt={item.title}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ width: '100%', height: '100%', objectFit: item.slot === 'companion' ? 'contain' : 'cover' }}
               />
             </div>
           ) : (

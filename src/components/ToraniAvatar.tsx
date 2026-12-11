@@ -52,13 +52,13 @@ const ROOM_FRAME_STYLES: Record<
 
 const COMPANION_BADGES: Record<
   NonNullable<AvatarConfig['companion']>,
-  { emoji: string; label: string; bg: string; border: string }
+  { emoji?: string; img?: string; label: string; bg: string; border: string }
 > = {
-  hoopoe: { emoji: '🐦', label: 'דוכיפת חוקר', bg: '#FFFFFF', border: '#0D9488' },
+  hoopoe: { img: '/images/companions/hoopoe.webp', label: 'דוכיפת חוקר', bg: '#FFFFFF', border: '#0D9488' },
   dove: { emoji: '🕊️', label: 'יונת ירושלים', bg: '#F0F9FF', border: '#0284C7' },
   gazelle: { emoji: '🦌', label: 'יעל עין גדי', bg: '#FFFBEB', border: '#D97706' },
-  'hoopoe-winter': { emoji: '🧣', label: 'דוכיפת החורף', bg: '#ECFEFF', border: '#0891B2' },
-  'hoopoe-scholar': { emoji: '📜', label: 'דוכיפת תלמיד חכם', bg: '#F5F3FF', border: '#7C3AED' },
+  'hoopoe-winter': { img: '/images/companions/hoopoe-winter.webp', label: 'דוכיפת החורף', bg: '#ECFEFF', border: '#0891B2' },
+  'hoopoe-scholar': { img: '/images/companions/hoopoe-scholar.webp', label: 'דוכיפת תלמיד חכם', bg: '#F5F3FF', border: '#7C3AED' },
 };
 
 export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
@@ -131,7 +131,16 @@ export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
             pointerEvents: 'none',
           }}
         >
-          {companion.emoji}
+          {companion.img ? (
+            <img
+              src={resolvePublicUrl(companion.img)}
+              alt=""
+              draggable={false}
+              style={{ width: '88%', height: '88%', objectFit: 'contain', display: 'block' }}
+            />
+          ) : (
+            companion.emoji
+          )}
         </span>
       )}
 
