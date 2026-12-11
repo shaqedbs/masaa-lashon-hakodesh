@@ -229,7 +229,7 @@ export interface VoucherRedemption {
 export interface AudioPrefs {
   voiceTone: 'clear' | 'warm';
   voicePack?: 'default' | 'male' | 'female';
-  speed: 0.82 | 0.95 | 1.12;
+  speed: number; // see AUDIO_SPEED_OPTIONS in utils/audioSpeed.ts
   quietMode: boolean;
 }
 
@@ -329,6 +329,21 @@ export interface TeacherVoucherDefinition {
   icon: string;
 }
 
+/** בונוס נקודות אישיות בכיתה שאנשי צוות מעניקים; המחנך מוסיף אותן בפועל בכיתה. */
+export interface ClassPointAward {
+  id: string;
+  studentId: string;
+  classId: string;
+  points: number;
+  reason: string;
+  awardedByTeacherId: string;
+  awardedByName: string;
+  awardedByRole: TeacherProfile['role'];
+  createdAt: string;
+  status: 'pending' | 'recorded';
+  recordedAt?: string;
+}
+
 export interface AppDatabase {
   version: number;
   school: School;
@@ -342,6 +357,7 @@ export interface AppDatabase {
   coordinationNotes: UlpanCoordinationNote[];
   ulpanWorksheets: UlpanWorksheetPack[];
   storyConfig: StoryConfig;
+  classPointAwards?: ClassPointAward[];
 }
 
 // Phase-2 AI interface ready without any breaking changes

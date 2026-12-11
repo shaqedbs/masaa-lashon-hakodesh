@@ -18,6 +18,7 @@ import type {
   StudentProfile,
   StudentSessionCheckpoint,
   TeacherAssignment,
+  ClassPointAward,
   TeacherVoucherDefinition,
   TimeInIsrael,
   UlpanBonusAssignment,
@@ -178,7 +179,7 @@ function buildSeedDatabase(): AppDatabase {
       completedPassages: [],
       completedQuests: [],
       completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.82 },
+      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.85 },
       vouchersRedeemed: [],
       recentActivityDates: [yesterdayIso],
       storyProgress: {
@@ -252,7 +253,7 @@ function buildSeedDatabase(): AppDatabase {
       completedPassages: ['pas-winter-1'],
       completedQuests: [],
       completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.82 },
+      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.85 },
       vouchersRedeemed: [],
       recentActivityDates: [fourDaysAgoIso, yesterdayIso],
       storyProgress: {
@@ -435,7 +436,7 @@ function buildSeedDatabase(): AppDatabase {
       completedPassages: ['pas-winter-3', 'pas-winter-4', 'pas-science-bees'],
       completedQuests: [],
       completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 1.12 },
+      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 1.1 },
       vouchersRedeemed: [],
       recentActivityDates: [yesterdayIso, todayIso],
       storyProgress: {
@@ -874,6 +875,41 @@ export function resetStudentPin(
     students: db.students.map((s) =>
       s.id === studentId ? { ...s, pinHash: hashPin(newPin), pinType: 'digits', pinPlain: newPin } : s
     ),
+  });
+}
+
+export function addClassPointAward(
+  db: AppDatabase,
+  input: Omit<ClassPointAward, 'id' | 'createdAt' | 'status'>
+): AppDatabase {
+  const award: ClassPointAward = {
+    ...input,
+    id: `cpa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+    status: 'pending',
+  };
+  return saveDatabase({ ...db, classPointAwards: [award, ...(db.classPointAwards || [])] });
+}
+
+export function setClassPointAwardStatus(
+  db: AppDatabase,
+  awardId: string,
+  status: ClassPointAward['status']
+): AppDatabase {
+  return saveDatabase({
+    ...db,
+    classPointAwards: (db.classPointAwards || []).map((a) =>
+      a.id === awardId
+        ? { ...a, status, recordedAt: status === 'recorded' ? new Date().toISOString() : undefined }
+        : a
+    ),
+  });
+}
+
+export function deleteClassPointAward(db: AppDatabase, awardId: string): AppDatabase {
+  return saveDatabase({
+    ...db,
+    classPointAwards: (db.classPointAwards || []).filter((a) => a.id !== awardId),
   });
 }
 

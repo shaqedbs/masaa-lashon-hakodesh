@@ -41,6 +41,7 @@ import {
   updateStudent,
 } from './services/dataStore';
 import { playFrenchAudio, stopSpeech } from './services/speechEngine';
+import { AUDIO_SPEED_EVENT } from './utils/audioSpeed';
 import { AuthScreen } from './components/AuthScreen';
 import { PlacementQuest } from './components/PlacementQuest';
 import { JourneyMap, type ActiveGameRoute } from './components/JourneyMap';
@@ -166,6 +167,21 @@ export function App() {
   const handleUpdateDb = (nextDb: AppDatabase) => {
     setDb(saveDatabase(nextDb));
   };
+
+  // Quick speed picker (InlineSpeedPicker) → persist chosen read-aloud speed on the active student
+  useEffect(() => {
+    const onSpeed = (e: Event) => {
+      const speed = (e as CustomEvent<{ speed: number }>).detail?.speed;
+      if (!activeStudentId || typeof speed !== 'number') return;
+      const next = updateStudent(db, activeStudentId, (s) => ({
+        ...s,
+        audioPrefs: { ...s.audioPrefs, speed },
+      }));
+      handleUpdateDb(next);
+    };
+    window.addEventListener(AUDIO_SPEED_EVENT, onSpeed);
+    return () => window.removeEventListener(AUDIO_SPEED_EVENT, onSpeed);
+  });
 
   // Continuous Auto-Save Checkpoint whenever student navigates or hides tab
   useEffect(() => {

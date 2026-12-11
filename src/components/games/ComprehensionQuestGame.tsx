@@ -13,6 +13,8 @@ import type { ErrorEntry, HolidayKey, StudentProfile, TeacherAssignment } from '
 import { PASSAGES_BANK, type ReadingPassage } from '../../data/passagesBank';
 import { getScaffoldingPolicy } from '../../services/adaptiveEngine';
 import { playItemAudio, playPassageAudio, stopSpeech } from '../../services/speechEngine';
+import { InlineSpeedPicker } from '../InlineSpeedPicker';
+import { getActiveHolidayPrep } from '../../services/hebrewCalendar';
 import { splitSentences } from '../../utils/hebrewText';
 import { buildLevelAdaptedTasks } from '../../utils/passageTasks';
 import {
@@ -90,11 +92,22 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
     [levelPassages, student.completedPassages]
   );
 
+  const activeHolidayPassageId = useMemo(
+    () => getActiveHolidayPrep(new Date(), student.completedHolidays)?.passageId,
+    [student.completedHolidays]
+  );
+
   const filteredPassages = useMemo(() => {
     if (filter === 'recommended') {
-      return levelPassages.length > 0
-        ? levelPassages
-        : PASSAGES_BANK.filter((p) => Math.abs(p.level - student.currentStation) <= 1);
+      const base =
+        levelPassages.length > 0
+          ? levelPassages
+          : PASSAGES_BANK.filter((p) => Math.abs(p.level - student.currentStation) <= 1);
+      // A currently-active holiday is always reachable, regardless of the student's level.
+      const holidayPassage = PASSAGES_BANK.find((p) => p.id === activeHolidayPassageId);
+      return holidayPassage && !base.some((p) => p.id === holidayPassage.id)
+        ? [holidayPassage, ...base]
+        : base;
     }
     return PASSAGES_BANK.filter((p) => {
       if (filter === 'all') return true;
@@ -107,7 +120,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
       }
       return p.category === filter;
     });
-  }, [filter, levelPassages, student.currentStation]);
+  }, [filter, levelPassages, student.currentStation, activeHolidayPassageId]);
 
   const questions = useMemo(
     () => (activePassage ? buildLevelAdaptedTasks(activePassage, student.currentStation) : []),
@@ -163,7 +176,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
             <span className="pill-badge" style={{ background: '#DCFCE7', color: '#166534' }}>
-              ✓ הושלמו ברמה {student.currentStation}: {completedInLevel} מתוך {levelPassages.length}
+              ✓ הושלמו {completedInLevel} מתוך {levelPassages.length}
             </span>
             <span className="pill-badge" style={{ background: '#E0F2FE', color: '#0369A1' }}>
               📚 {PASSAGES_BANK.length} סיפורים לכל השנה
@@ -174,7 +187,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           {(
             [
-              { id: 'recommended', label: `⭐ לרמה שלי (רמה ${student.currentStation})` },
+              { id: 'recommended', label: '⭐ מומלץ לי' },
               { id: 'holiday', label: '🕯️ חגים' },
               { id: 'winter_nature', label: '🌧️ טבע וחורף' },
               { id: 'kodesh_values', label: '📜 חומש ומידות' },
@@ -232,7 +245,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                         fontSize: '0.75rem',
                       }}
                     >
-                      {recommended ? `⭐ מותאם לרמה ${p.level}` : `רמה ${p.level}`}
+                      {recommended ? '⭐ מומלץ בשבילך' : '📖 סיפור לקריאה'}
                     </span>
                     {isDone && (
                       <span
@@ -420,6 +433,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
             {isNarrating ? <Pause size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
             {isNarrating ? 'עֲצֹר הַקְרָאָה' : 'הַקְרֵא סִפּוּר'}
           </button>
+          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
       </div>
 
@@ -704,7 +718,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
               }}
             >
               <span className="pill-badge" style={{ background: '#FFFFFF', color: 'var(--teal-dark)' }}>
-                🔐 משימה {qIndex + 1} מתוך {questions.length} (רמה {student.currentStation})
+                🔐 משימה {qIndex + 1} מתוך {questions.length}
               </span>
               {isQuiz && (
                 <span className="pill-badge" style={{ background: '#FEE2E2', color: '#991B1B' }}>

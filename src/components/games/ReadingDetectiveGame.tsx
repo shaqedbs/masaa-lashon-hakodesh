@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Volume2, XCircle } from 'lucide-react';
 import type { ErrorEntry, StudentProfile } from '../../types/models';
 import { READING_DETECTIVE_BANK, type ReadingDetectiveItem } from '../../data/readingDetectiveBank';
 import { playItemAudio, stopSpeech } from '../../services/speechEngine';
+import { InlineSpeedPicker } from '../InlineSpeedPicker';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
@@ -177,6 +178,7 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
             <Volume2 size={18} aria-hidden="true" />
             הַשְׁמַע מִלָּה
           </button>
+          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
 
         {/* Sentence Cloze Context */}

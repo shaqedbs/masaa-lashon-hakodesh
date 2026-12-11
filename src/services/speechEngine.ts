@@ -1,5 +1,6 @@
 import type { AudioPrefs } from '../types/models';
 import { cleanHebrewForTTS } from '../utils/hebrewText';
+import { normalizeSpeed } from '../utils/audioSpeed';
 
 export interface AudioManifest {
   items: Record<string, string>;
@@ -63,7 +64,7 @@ function playSingleAudioUrl(url: string, prefs: AudioPrefs, skipWarmEq = false):
   return new Promise((resolve) => {
     const resolvedUrl = resolvePublicUrl(url);
     const audio = new Audio(resolvedUrl);
-    audio.playbackRate = prefs.speed || 0.95;
+    audio.playbackRate = normalizeSpeed(prefs.speed);
     if ('preservesPitch' in audio) {
       audio.preservesPitch = true;
     }
@@ -118,7 +119,7 @@ function playBrowserFallbackTTS(text: string, prefs: AudioPrefs, lang: 'he-IL' |
     const clean = lang === 'he-IL' ? cleanHebrewForTTS(text) : text;
     const utter = new SpeechSynthesisUtterance(clean);
     utter.lang = lang;
-    utter.rate = prefs.speed || 0.92;
+    utter.rate = normalizeSpeed(prefs.speed);
     const voices = window.speechSynthesis.getVoices();
     const prefix = lang.slice(0, 2);
     const matched = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));

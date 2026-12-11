@@ -1,6 +1,7 @@
 import React, { useId, useRef } from 'react';
 import { Volume2, VolumeX, Gauge, X } from 'lucide-react';
 import type { AudioPrefs } from '../types/models';
+import { AUDIO_SPEED_OPTIONS, normalizeSpeed } from '../utils/audioSpeed';
 
 interface AudioControlsProps {
   prefs: AudioPrefs;
@@ -42,13 +43,7 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
       {/* Speed selector */}
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
         <Gauge size={14} aria-hidden="true" color="#475569" />
-        {(
-          [
-            { val: 0.82, label: 'איטי' },
-            { val: 0.95, label: 'רגיל' },
-            { val: 1.12, label: 'קצבי' },
-          ] as const
-        ).map((opt) => (
+        {AUDIO_SPEED_OPTIONS.map((opt) => (
           <button
             key={opt.val}
             type="button"
@@ -58,10 +53,10 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
               minInlineSize: 'auto',
               padding: '0.22rem 0.6rem',
               borderRadius: '8px',
-              border: prefs.speed === opt.val ? '1.5px solid var(--teal-primary)' : '1px solid var(--border-subtle)',
-              background: prefs.speed === opt.val ? 'var(--teal-soft)' : '#FFFFFF',
-              color: prefs.speed === opt.val ? 'var(--teal-dark)' : 'var(--text-muted)',
-              fontWeight: prefs.speed === opt.val ? 700 : 500,
+              border: normalizeSpeed(prefs.speed) === opt.val ? '1.5px solid var(--teal-primary)' : '1px solid var(--border-subtle)',
+              background: normalizeSpeed(prefs.speed) === opt.val ? 'var(--teal-soft)' : '#FFFFFF',
+              color: normalizeSpeed(prefs.speed) === opt.val ? 'var(--teal-dark)' : 'var(--text-muted)',
+              fontWeight: normalizeSpeed(prefs.speed) === opt.val ? 700 : 500,
               fontSize: '0.82rem',
             }}
           >

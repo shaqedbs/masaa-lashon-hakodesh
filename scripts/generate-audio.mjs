@@ -12,12 +12,21 @@ import {
   ULPAN_SURVIVAL_SPOKEN,
 } from '../src/data/ulpanBank.ts';
 import { splitSentences, splitIntoTTSChunks, cleanHebrewForTTS } from '../src/utils/hebrewText.ts';
+import crypto from 'node:crypto';
+import { applyItemSpeechOverride } from '../src/data/pronunciationOverrides.ts';
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 const ITEMS_DIR = path.join(PUBLIC_DIR, 'audio', 'items');
 const PASSAGES_DIR = path.join(PUBLIC_DIR, 'audio', 'passages');
 const FR_DIR = path.join(PUBLIC_DIR, 'audio', 'fr');
 const MANIFEST_PATH = path.join(PUBLIC_DIR, 'audio', 'manifest.json');
+// Hash store: remembers which text each MP3 was generated from, so that after editing
+// src/data/pronunciationOverrides.ts only the affected files are re-synthesized.
+// Run `npm run audio:generate -- --seed-hashes` once to baseline existing files.
+const HASHES_PATH = path.resolve(process.cwd(), 'scripts', 'tts-hashes.json');
+const SEED_HASHES = process.argv.includes('--seed-hashes');
+const hashes = fs.existsSync(HASHES_PATH) ? JSON.parse(fs.readFileSync(HASHES_PATH, 'utf8')) : {};
+const hashOf = (lang, text) => crypto.createHash('sha1').update(`${lang}|${text}`).digest('hex');
 
 fs.mkdirSync(ITEMS_DIR, { recursive: true });
 fs.mkdirSync(PASSAGES_DIR, { recursive: true });
@@ -79,7 +88,14 @@ async function fetchGoogleTTSChunk(text, lang = 'he', attempt = 1) {
 }
 
 async function synthesizeToFile(text, outPath, lang = 'he') {
-  if (fs.existsSync(outPath) && fs.statSync(outPath).size > 800) {
+  const hashKey = path.relative(PUBLIC_DIR, outPath);
+  const h = hashOf(lang, text);
+  const exists = fs.existsSync(outPath) && fs.statSync(outPath).size > 800;
+  if (exists && (SEED_HASHES || hashes[hashKey] === undefined)) {
+    hashes[hashKey] = h;
+    return 'cached';
+  }
+  if (exists && hashes[hashKey] === h) {
     return 'cached';
   }
   const chunks = lang === 'fr' ? splitFrenchChunks(text, 170) : splitIntoTTSChunks(text, 170);
@@ -90,6 +106,7 @@ async function synthesizeToFile(text, outPath, lang = 'he') {
   }
   const finalBuf = Buffer.concat(buffers);
   fs.writeFileSync(outPath, finalBuf);
+  hashes[hashKey] = h;
   return 'generated';
 }
 
@@ -127,7 +144,7 @@ async function main() {
     const fileName = `${id}.mp3`;
     const outPath = path.join(ITEMS_DIR, fileName);
     manifest.items[id] = `/audio/items/${fileName}`;
-    tasks.push({ id, text: cleanHebrewForTTS(text), outPath, lang: 'he' });
+    tasks.push({ id, text: cleanHebrewForTTS(applyItemSpeechOverride(id, text)), outPath, lang: 'he' });
   };
 
   const addFrench = (key, textFr) => {
@@ -177,7 +194,7 @@ async function main() {
         const fileName = `${p.id}_p${pIdx}_s${sIdx}.mp3`;
         const outPath = path.join(PASSAGES_DIR, fileName);
         sentUrls.push(`/audio/passages/${fileName}`);
-        tasks.push({ id: `${p.id}_p${pIdx}_s${sIdx}`, text: cleanHebrewForTTS(sent), outPath, lang: 'he' });
+        tasks.push({ id: `${p.id}_p${pIdx}_s${sIdx}`, text: cleanHebrewForTTS(applyItemSpeechOverride(`${p.id}_p${pIdx}_s${sIdx}`, sent)), outPath, lang: 'he' });
       });
       pSentences.push(sentUrls);
     });
@@ -238,6 +255,17 @@ async function main() {
     addFrench(h.id, h.fr);
   }
 
+  if (SEED_HASHES) {
+    // Seed mode: only record hashes of existing files, never call the network.
+    for (const t of tasks) {
+      const k = path.relative(PUBLIC_DIR, t.outPath);
+      if (fs.existsSync(t.outPath)) hashes[k] = hashOf(t.lang, t.text);
+    }
+    fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
+    console.log(`Seeded ${Object.keys(hashes).length} hashes.`);
+    return;
+  }
+
   console.log(`Starting Hebrew + French TTS MP3 generation for ${tasks.length} tracks...`);
   const summary = await runPool(tasks, 4);
   console.log('TTS summary:', summary);
@@ -249,6 +277,7 @@ async function main() {
     }
   }
 
+  fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
   fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
   console.log(`Saved manifest to ${MANIFEST_PATH} (items: ${Object.keys(manifest.items).length}, fr: ${Object.keys(manifest.fr).length})`);
 }

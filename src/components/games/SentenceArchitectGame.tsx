@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Lightbulb, RotateCcw, Volume2 } from 'lucide-
 import type { ErrorEntry, StudentProfile } from '../../types/models';
 import { SENTENCE_BANK } from '../../data/sentenceBank';
 import { playItemAudio, stopSpeech } from '../../services/speechEngine';
+import { InlineSpeedPicker } from '../InlineSpeedPicker';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
@@ -161,6 +162,7 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
             <Volume2 size={18} aria-hidden="true" />
             שמע משפט מטרה
           </button>
+          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
 
         {/* Construction Zone */}

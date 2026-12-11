@@ -5,6 +5,7 @@ import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
 import { getScaffoldingPolicy } from '../../services/adaptiveEngine';
 import { playItemAudio, stopSpeech } from '../../services/speechEngine';
+import { InlineSpeedPicker } from '../InlineSpeedPicker';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
@@ -296,6 +297,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
             <Volume2 size={18} aria-hidden="true" />
             הַשְׁמַע מִלָּה
           </button>
+          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
 
         {card.meaningFr && (

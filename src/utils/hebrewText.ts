@@ -1,3 +1,5 @@
+import { applyPronunciationOverrides } from '../data/pronunciationOverrides.ts';
+
 /**
  * הסרת סימני ניקוד וטעמים ממחרוזת עברית
  */
@@ -21,7 +23,7 @@ export function splitSentences(paragraph: string): string[] {
  * ניקוי והכנת טקסט עברי מנוקד להגייה מדויקת במנוע הדיבור
  */
 export function cleanHebrewForTTS(input: string): string {
-  let out = input
+  let out = applyPronunciationOverrides(input)
     .replace(/\[\d+\]/g, '')
     .replace(/([בלמכהו]?)[ה]['׳](?=\s|$|[.,!?:;])/g, '$1הַשֵּׁם')
     .replace(/ט״ו/g, 'טוּ')

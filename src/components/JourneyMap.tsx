@@ -128,16 +128,6 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
       };
     }
 
-    if (activeHoliday) {
-      return {
-        badge: `🕯️ הכנה לחג (${activeHoliday.isTodayHoliday ? 'היום!' : `בעוד ${activeHoliday.daysUntil} ימים`})`,
-        title: activeHoliday.titleHe,
-        subtitle: `לימוד הלכה ומושגים על פי ${activeHoliday.sourceNote}`,
-        cta: 'למד על החג עכשיו ←',
-        onClick: () => onNavigate({ view: 'comprehension', passageId: activeHoliday.passageId }),
-      };
-    }
-
     if (student.ulpanStage === 'pre_reader') {
       return {
         badge: '🌟 צעד ראשון באולפן',
@@ -160,7 +150,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
 
     if (nextUnreadPassage) {
       return {
-        badge: `📖 מומלץ לרמה ${student.currentStation}`,
+        badge: '📖 מומלץ בשבילך',
         title: nextUnreadPassage.titlePlain,
         subtitle: nextUnreadPassage.subtitleHe,
         cta: 'קרא ופתור משימות ←',
@@ -177,7 +167,6 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
     };
   }, [
     pendingAssignment,
-    activeHoliday,
     student.ulpanStage,
     student.currentStation,
     openMistakes.length,
@@ -322,6 +311,44 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Holiday card: always visible when a holiday is active (never hidden by a teacher assignment) */}
+      {activeHoliday && (
+        <section
+          className="game-card anim-pop"
+          aria-label="הכנה לחג"
+          style={{
+            background: 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
+            borderColor: '#F59E0B',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.8rem',
+          }}
+        >
+          <div style={{ minWidth: 210, flex: 1 }}>
+            <span className="pill-badge" style={{ background: '#FDE68A', color: '#92400E', fontSize: '0.76rem', marginBottom: '0.3rem' }}>
+              🕯️ הכנה לחג • {activeHoliday.isTodayHoliday ? 'היום!' : `בעוד ${activeHoliday.daysUntil} ימים`}
+              {activeHoliday.hebrewDateLabel ? ` • ${activeHoliday.hebrewDateLabel}` : ''}
+              {previewHolidayOverride ? ' • תצוגה מקדימה' : ''}
+            </span>
+            <h2 className="nikud-text" style={{ fontSize: '1.15rem', color: '#92400E', margin: '0.1rem 0' }}>
+              {activeHoliday.titleHe}
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: '#78350F' }}>
+              לימוד הלכה ומושגים על פי {activeHoliday.sourceNote}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-gold"
+            onClick={() => onNavigate({ view: 'comprehension', passageId: activeHoliday.passageId })}
+          >
+            למד על החג עכשיו ←
+          </button>
+        </section>
+      )}
 
       {/* Gate Challenge Banner (shown only when earned) */}
       {gateReady && (

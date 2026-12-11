@@ -14,6 +14,7 @@ import {
   Upload,
   Users,
   Wand2,
+  Award,
 } from 'lucide-react';
 import type {
   AppDatabase,
@@ -43,6 +44,7 @@ import {
   extractTextFromImageLocalOCR,
   fileToPreviewDataUrl,
 } from '../../services/worksheetAnalyzer';
+import { ClassPointsPanel } from './ClassPointsPanel';
 import { SAGA_CAMPAIGNS } from '../../data/rashiSagaBank';
 import { toIsoDate } from '../../services/hebrewCalendar';
 
@@ -81,7 +83,7 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
   onEnterTeacherInspector,
   onLaunchStudentBonusSession,
 }) => {
-  const [tab, setTab] = useState<'groups' | 'scanner' | 'bonuses' | 'coordination'>('groups');
+  const [tab, setTab] = useState<'groups' | 'scanner' | 'bonuses' | 'coordination' | 'points'>('groups');
   const [selectedClassFilter, setSelectedClassFilter] = useState<string>('all');
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
   const [statusMsg, setStatusMsg] = useState('');
@@ -372,6 +374,7 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
             { id: 'scanner', label: 'סורק דפי עבודה ומשחקים', icon: ScanLine },
             { id: 'bonuses', label: 'בונוסים ועלילות חבורת רש״י', icon: Sparkles },
             { id: 'coordination', label: 'תיאום שוטף עם מחנך הכיתה', icon: MessageSquarePlus },
+            { id: 'points', label: 'נקודות אישיות בכיתה', icon: Award },
           ] as const
         ).map((t) => {
           const Icon = t.icon;
@@ -1034,6 +1037,10 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
       )}
 
       {/* TAB 3: TEACHER COORDINATION NOTES */}
+      {tab === 'points' && (
+        <ClassPointsPanel db={db} staff={ulpanTeacher} students={allOlim} onUpdateDb={onUpdateDb} />
+      )}
+
       {tab === 'coordination' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
           <form onSubmit={handleAddNote} className="game-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>

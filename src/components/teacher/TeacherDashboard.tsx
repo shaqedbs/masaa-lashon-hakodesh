@@ -18,6 +18,7 @@ import {
   Square,
   Trash2,
   Users,
+  Award,
 } from 'lucide-react';
 import type {
   AppDatabase,
@@ -47,6 +48,7 @@ import {
   updateStoryConfig,
   updateStudent,
 } from '../../services/dataStore';
+import { ClassPointsPanel } from './ClassPointsPanel';
 import { SAGA_CAMPAIGNS } from '../../data/rashiSagaBank';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
@@ -72,7 +74,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   onEnterTeacherInspector,
   onPreviewStudentMode,
 }) => {
-  const [tab, setTab] = useState<'students' | 'heatmap' | 'studio' | 'parents' | 'calendar'>('students');
+  const [tab, setTab] = useState<'students' | 'heatmap' | 'studio' | 'parents' | 'calendar' | 'points'>('students');
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
   const [statusBanner, setStatusBanner] = useState('');
   const demoClearDialogRef = useRef<HTMLDialogElement>(null);
@@ -382,6 +384,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             { id: 'studio', label: 'סטודיו משימות, בחנים והקלטה', icon: FilePlus2 },
             { id: 'parents', label: 'דוח הורים דו-לשוני (עברית/צרפתית)', icon: Activity },
             { id: 'calendar', label: 'לוח חגים 2026–2032 ותצוגה מקדימה', icon: Calendar },
+            { id: 'points', label: 'נקודות אישיות בכיתה', icon: Award },
           ] as const
         ).map((t) => {
           const Icon = t.icon;
@@ -845,6 +848,15 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             </button>
           </div>
         </section>
+      )}
+
+      {tab === 'points' && (
+        <ClassPointsPanel
+          db={db}
+          staff={teacher}
+          students={teacher.role === 'principal' ? db.students : scopedStudents}
+          onUpdateDb={onUpdateDb}
+        />
       )}
 
       {/* TAB 5: MULTI-YEAR CALENDAR & HOLIDAY PREVIEW */}

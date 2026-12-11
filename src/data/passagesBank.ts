@@ -1,6 +1,6 @@
 import type { HolidayKey } from '../types/models';
-import { EXISTING_PASSAGES_FR } from './passagesFrenchMap';
-import { YEAR_LONG_PASSAGES } from './passagesBankYear';
+import { EXISTING_PASSAGES_FR } from './passagesFrenchMap.ts';
+import { YEAR_LONG_PASSAGES } from './passagesBankYear.ts';
 
 export interface PassageGloss {
   word: string;
