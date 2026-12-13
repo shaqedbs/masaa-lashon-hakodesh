@@ -52,29 +52,88 @@
 }
 
 @keyframes rashiKenBurnsZoom {
-  0%, 100% {
+  0% {
     transform: scale(1) translate(0, 0);
   }
   50% {
-    transform: scale(1.07) translate(-0.8%, -0.8%);
+    transform: scale(1.08) translate(-1%, -1%);
+  }
+  100% {
+    transform: scale(1.02) translate(0.5%, 0.4%);
+  }
+}
+
+@keyframes rashiKenBurnsZoomOut {
+  0% {
+    transform: scale(1.09) translate(0.8%, -0.6%);
+  }
+  50% {
+    transform: scale(1.01) translate(-0.6%, 0.5%);
+  }
+  100% {
+    transform: scale(1.06) translate(0, 0);
   }
 }
 
 @keyframes rashiKenBurnsPanLeft {
   0%, 100% {
-    transform: scale(1.06) translateX(1.8%);
+    transform: scale(1.08) translateX(2.2%) translateY(-0.4%);
   }
   50% {
-    transform: scale(1.06) translateX(-1.8%);
+    transform: scale(1.06) translateX(-2.2%) translateY(0.4%);
   }
 }
 
 @keyframes rashiKenBurnsPanRight {
   0%, 100% {
-    transform: scale(1.06) translateX(-1.8%);
+    transform: scale(1.08) translateX(-2.2%) translateY(0.4%);
   }
   50% {
-    transform: scale(1.06) translateX(1.8%);
+    transform: scale(1.06) translateX(2.2%) translateY(-0.4%);
+  }
+}
+
+@keyframes rashiKenBurnsPanUp {
+  0%, 100% {
+    transform: scale(1.08) translateY(2%);
+  }
+  50% {
+    transform: scale(1.05) translateY(-1.8%);
+  }
+}
+
+@keyframes rashiSceneFadeIn {
+  0% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rashiHeroSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes rashiBubblePopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -108,16 +167,128 @@
 }
 
 .rashi-motion-zoom-in {
-  animation: rashiKenBurnsZoom 14s ease-in-out infinite;
+  animation: rashiKenBurnsZoom 14s ease-in-out infinite alternate;
   transform-origin: center center;
+  will-change: transform;
+}
+
+.rashi-motion-zoom-out {
+  animation: rashiKenBurnsZoomOut 15s ease-in-out infinite alternate;
+  transform-origin: center center;
+  will-change: transform;
 }
 
 .rashi-motion-pan-left {
   animation: rashiKenBurnsPanLeft 15s ease-in-out infinite;
+  will-change: transform;
 }
 
 .rashi-motion-pan-right {
   animation: rashiKenBurnsPanRight 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rashi-motion-pan-up {
+  animation: rashiKenBurnsPanUp 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rashi-scene-enter {
+  animation: rashiSceneFadeIn 0.42s ease-out both;
+}
+
+.rashi-hero-enter {
+  animation: rashiHeroSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both, bobGentle 3.8s ease-in-out 0.55s infinite;
+}
+
+.rashi-bubble-enter {
+  animation: rashiBubblePopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+/* Responsive Comic Stage & Speech Bubble */
+.rashi-stage-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 290px;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 3px solid #E2D9C8;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}
+
+.rashi-comic-overlay {
+  min-height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 2.7rem 1rem 1rem;
+  gap: 0.9rem;
+}
+
+.rashi-comic-portrait {
+  width: clamp(92px, 19%, 152px);
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34);
+  flex-shrink: 0;
+}
+
+.rashi-comic-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 20px;
+  padding: 0.95rem 1.1rem;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+}
+
+/* RTL Comic tail pointing right toward the speaker portrait */
+.rashi-comic-bubble::before {
+  content: '';
+  position: absolute;
+  right: -11px;
+  bottom: 22px;
+  width: 16px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border-right: 3px solid var(--bubble-accent, #0F766E);
+  border-bottom: 3px solid var(--bubble-accent, #0F766E);
+  transform: rotate(-45deg);
+  border-bottom-right-radius: 3px;
+}
+
+@media (max-width: 640px) {
+  .rashi-stage-frame {
+    aspect-ratio: auto;
+    min-height: 320px;
+  }
+
+  .rashi-comic-overlay {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+    padding: 2.85rem 0.75rem 0.85rem;
+    gap: 0.65rem;
+  }
+
+  .rashi-comic-portrait {
+    width: 82px;
+    align-self: flex-start;
+  }
+
+  .rashi-comic-bubble {
+    padding: 0.85rem 0.95rem;
+  }
+
+  .rashi-comic-bubble::before {
+    right: 26px;
+    top: -10px;
+    bottom: auto;
+    transform: rotate(-135deg);
+  }
 }
 
 .rashi-float-slow {
@@ -270,8 +441,13 @@
   .anim-sparkle,
   .anim-pop,
   .rashi-motion-zoom-in,
+  .rashi-motion-zoom-out,
   .rashi-motion-pan-left,
   .rashi-motion-pan-right,
+  .rashi-motion-pan-up,
+  .rashi-scene-enter,
+  .rashi-hero-enter,
+  .rashi-bubble-enter,
   .rashi-float-slow,
   .rashi-float-delay,
   .rashi-card-foil::after,

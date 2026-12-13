@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { resolvePublicUrl } from '../services/speechEngine';
 
 export type RashiSceneId =
   | 'scene-library'
@@ -8,13 +9,14 @@ export type RashiSceneId =
   | 'scene-cave'
   | 'scene-galilee';
 
-export type CameraMotion = 'zoom-in' | 'pan-left' | 'pan-right';
+export type CameraMotion = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'pan-up';
 export type AmbientEffect = 'sparkles' | 'birds' | 'lantern' | 'notes';
 
 interface RashiSceneStageProps {
   sceneId: RashiSceneId;
   cameraMotion?: CameraMotion;
   ambientEffect?: AmbientEffect;
+  panelKey?: string | number;
   children?: React.ReactNode;
 }
 
@@ -70,39 +72,75 @@ export const RashiSceneStage: React.FC<RashiSceneStageProps> = ({
   sceneId,
   cameraMotion = 'zoom-in',
   ambientEffect = 'sparkles',
+  panelKey,
   children,
 }) => {
   const pal = SCENE_PALETTES[sceneId] || SCENE_PALETTES['scene-library'];
+  const webpSrc = resolvePublicUrl(`/images/rashi/scenes/${sceneId}.webp`);
+  const [webpLoaded, setWebpLoaded] = useState(false);
+  const [webpFailed, setWebpFailed] = useState(false);
+
+  useEffect(() => {
+    setWebpLoaded(false);
+    setWebpFailed(false);
+  }, [sceneId]);
+
+  const motionClass = `rashi-motion-${cameraMotion}`;
 
   return (
     <div
+      className="rashi-stage-frame"
       style={{
-        position: 'relative',
-        width: '100%',
-        aspectRatio: '16 / 9',
-        minHeight: 250,
-        borderRadius: 22,
-        overflow: 'hidden',
-        border: '3px solid #E2D9C8',
-        boxShadow: '0 14px 36px rgba(15, 23, 42, 0.16)',
         background: `linear-gradient(180deg, ${pal.skyTop} 0%, ${pal.skyBot} 100%)`,
       }}
     >
-      {/* Animated Motion Backdrop SVG Layer */}
-      <svg
-        viewBox="0 0 960 540"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        className={`rashi-motion-${cameraMotion}`}
+      {/* Animated Motion Backdrop Layer (WebP when available, clean SVG fallback until Stage 4b) */}
+      <div
+        key={`${sceneId}-${panelKey ?? ''}-${cameraMotion}`}
+        className="rashi-scene-enter"
         style={{
           position: 'absolute',
           inset: 0,
-          width: '100%',
-          height: '100%',
+          overflow: 'hidden',
           pointerEvents: 'none',
         }}
       >
-        <defs>
+        {!webpFailed && (
+          <img
+            src={webpSrc}
+            alt=""
+            aria-hidden="true"
+            className={motionClass}
+            onLoad={() => setWebpLoaded(true)}
+            onError={() => setWebpFailed(true)}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: webpLoaded ? 1 : 0,
+              transition: 'opacity 0.45s ease',
+              zIndex: 1,
+            }}
+          />
+        )}
+
+        {(!webpLoaded || webpFailed) && (
+          <svg
+            viewBox="0 0 960 540"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+            className={motionClass}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+            }}
+          >
+            <defs>
           <linearGradient id={`grad-${sceneId}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={pal.skyTop} />
             <stop offset="72%" stopColor={pal.skyBot} />
@@ -187,12 +225,26 @@ export const RashiSceneStage: React.FC<RashiSceneStageProps> = ({
             <path d="M0 445 Q320 410 960 440 L960 540 L0 540 Z" fill="#166534" />
           </g>
         )}
-      </svg>
+          </svg>
+        )}
+
+        {/* Subtle bottom scrim so foreground character & speech bubble stay legible over any WebP scene */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 2,
+            background:
+              'linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.14) 48%, rgba(15, 23, 42, 0.5) 100%)',
+          }}
+        />
+      </div>
 
       {/* Ambient Floating Particles Layer */}
       <div
         aria-hidden="true"
-        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}
+        style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', overflow: 'hidden' }}
       >
         {ambientEffect === 'birds' && (
           <>
@@ -219,7 +271,7 @@ export const RashiSceneStage: React.FC<RashiSceneStageProps> = ({
       </div>
 
       {/* Foreground interactive overlay slot */}
-      <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }}>
+      <div style={{ position: 'relative', zIndex: 3, width: '100%', height: '100%' }}>
         {children}
       </div>
 

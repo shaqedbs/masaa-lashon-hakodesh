@@ -53,12 +53,16 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
   onCompleteEpisode,
 }) => {
   const [subTab, setSubTab] = useState<'story' | 'album'>('story');
-  const [selectedCampaignTab, setSelectedCampaignTab] = useState<SagaCampaignId | 'hero-side'>(
+  const [storySection, setStorySection] = useState<'main' | 'side'>('main');
+  const [selectedMainCampaign, setSelectedMainCampaign] = useState<SagaCampaignId>(
     storyConfig.activeCampaigns.includes(student.storyProgress.activeCampaignId)
       ? student.storyProgress.activeCampaignId
       : storyConfig.activeCampaigns[0] || 'saga-genizah'
   );
-  const [selectedHeroFilter, setSelectedHeroFilter] = useState<RashiHeroId | 'all'>('all');
+  const ownedHeroes = student.storyProgress?.ownedHeroIds?.length
+    ? student.storyProgress.ownedHeroIds
+    : (['rashi-dani'] as RashiHeroId[]);
+  const [selectedSideHeroId, setSelectedSideHeroId] = useState<RashiHeroId>(ownedHeroes[0] || 'rashi-dani');
   const [activeEpisode, setActiveEpisode] = useState<RashiEpisode | null>(null);
   const [panelIdx, setPanelIdx] = useState(0);
   const [stagePhase, setStagePhase] = useState<'comic' | 'challenge' | 'reward'>('comic');
@@ -71,7 +75,6 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [statusMsg, setStatusMsg] = useState('');
 
-  const ownedHeroes = student.storyProgress?.ownedHeroIds || ['rashi-dani'];
   const completedEpisodes = student.storyProgress?.completedEpisodeIds || [];
   const collectedClues = student.storyProgress?.collectedClues || [];
 
@@ -79,24 +82,63 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
     ? storyConfig.activeCampaigns
     : (['saga-genizah'] as SagaCampaignId[]);
 
-  const filteredEpisodes = useMemo(() => {
-    return RASHI_EPISODES.filter((ep) => {
-      if (ep.campaignId !== selectedCampaignTab) return false;
-      if (selectedCampaignTab === 'hero-side' && selectedHeroFilter !== 'all') {
-        return ep.requiredHeroId === selectedHeroFilter;
-      }
-      return true;
-    });
-  }, [selectedCampaignTab, selectedHeroFilter]);
+  const availableMainCampaigns = useMemo(
+    () =>
+      (['saga-genizah', 'saga-hoopoe'] as SagaCampaignId[]).filter(
+        (cid) => teacherUnlockedAll || availableCampaignIds.includes(cid)
+      ),
+    [availableCampaignIds, teacherUnlockedAll]
+  );
 
-  const isEpisodeUnlocked = (ep: RashiEpisode): boolean => {
-    if (teacherUnlockedAll || storyConfig.pacingMode === 'teacher_unlocked') {
-      return true;
+  const activeMainCampaignId: SagaCampaignId = availableMainCampaigns.includes(selectedMainCampaign)
+    ? selectedMainCampaign
+    : availableMainCampaigns[0] || 'saga-genizah';
+
+  const mainEpisodes = useMemo(
+    () =>
+      RASHI_EPISODES.filter((ep) => ep.campaignId === activeMainCampaignId).sort(
+        (a, b) => a.episodeNumber - b.episodeNumber
+      ),
+    [activeMainCampaignId]
+  );
+
+  const visibleSideHeroes = useMemo(
+    () =>
+      teacherUnlockedAll
+        ? RASHI_HEROES
+        : RASHI_HEROES.filter((h) => ownedHeroes.includes(h.id)),
+    [ownedHeroes, teacherUnlockedAll]
+  );
+
+  const activeSideHero =
+    visibleSideHeroes.find((h) => h.id === selectedSideHeroId) || visibleSideHeroes[0] || RASHI_HEROES[0];
+
+  const activeSideEpisodes = useMemo(
+    () =>
+      RASHI_EPISODES.filter(
+        (ep) => ep.campaignId === 'hero-side' && ep.requiredHeroId === activeSideHero.id
+      ).sort((a, b) => a.episodeNumber - b.episodeNumber),
+    [activeSideHero.id]
+  );
+
+  const getEpisodeLockState = (ep: RashiEpisode, idx: number, list: RashiEpisode[]) => {
+    const done = completedEpisodes.includes(ep.id);
+    if (teacherUnlockedAll || storyConfig.pacingMode === 'teacher_unlocked' || done) {
+      return { unlocked: true, done, neededPoints: 0, lockReason: '' };
     }
-    if (ep.requiredHeroId && !ownedHeroes.includes(ep.requiredHeroId)) {
-      return false;
+    const prevEp = idx > 0 ? list[idx - 1] : null;
+    const prevDone = !prevEp || completedEpisodes.includes(prevEp.id);
+    const neededPoints = Math.max(0, ep.requiredTotalEffortPoints - student.totalEffortPoints);
+    const unlocked = prevDone && neededPoints === 0;
+    let lockReason = '';
+    if (!prevDone && neededPoints > 0 && prevEp) {
+      lockReason = `השלם פרק ${prevEp.episodeNumber} + עוד ${neededPoints} ⭐`;
+    } else if (!prevDone && prevEp) {
+      lockReason = `השלם את פרק ${prevEp.episodeNumber}`;
+    } else if (neededPoints > 0) {
+      lockReason = `עוד ${neededPoints} נקודות מאמץ ⭐`;
     }
-    return student.totalEffortPoints >= ep.requiredTotalEffortPoints;
+    return { unlocked, done, neededPoints, lockReason };
   };
 
   const resetChallengeState = () => {
@@ -134,15 +176,31 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
               }}
             >
               <ArrowRight size={17} aria-hidden="true" />
-              חזרה למפת העלילה
+              חזרה לעלילה
             </button>
-            <span className="pill-badge" style={{ background: '#EDE9FE', color: '#5B21B6' }}>
-              סצנה {panelIdx + 1} מתוך {activeEpisode.panels.length} • {activeEpisode.gateLabelHe}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <span className="pill-badge" style={{ background: '#EDE9FE', color: '#5B21B6' }}>
+                סצנה {panelIdx + 1} מתוך {activeEpisode.panels.length}
+              </span>
+              <div style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }} aria-label="התקדמות סצנות">
+                {activeEpisode.panels.map((_, idx) => (
+                  <span
+                    key={idx}
+                    style={{
+                      width: idx === panelIdx ? 20 : 8,
+                      height: 8,
+                      borderRadius: 999,
+                      background: idx <= panelIdx ? speaker.accentHex : '#CBD5E1',
+                      transition: 'all 0.25s ease',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
 
           <section className="game-card" style={{ padding: '1rem' }}>
-            <h1 className="nikud-text" style={{ fontSize: '1.35rem', color: 'var(--teal-dark)', marginBottom: '0.75rem' }}>
+            <h1 className="nikud-text" style={{ fontSize: '1.32rem', color: 'var(--teal-dark)', marginBottom: '0.75rem' }}>
               {activeEpisode.titleNikud}
             </h1>
 
@@ -150,30 +208,18 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
               sceneId={panel.sceneId}
               cameraMotion={panel.cameraMotion}
               ambientEffect={panel.ambientEffect}
+              panelKey={`${activeEpisode.id}-${panelIdx}`}
             >
               <div
-                style={{
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'space-between',
-                  padding: '2.4rem 0.9rem 0.9rem',
-                  gap: '0.85rem',
-                  flexWrap: 'wrap',
-                }}
+                key={`${activeEpisode.id}-fg-${panelIdx}`}
+                className="rashi-comic-overlay"
               >
                 {/* Animated Illustrated Speaker Card Cut-in */}
                 <div
-                  className="anim-bob"
+                  className="rashi-comic-portrait rashi-hero-enter"
                   style={{
-                    width: 'clamp(92px, 19%, 155px)',
-                    aspectRatio: '3 / 4',
-                    borderRadius: 16,
-                    overflow: 'hidden',
                     border: `3px solid ${speaker.accentHex}`,
-                    boxShadow: '0 10px 26px rgba(15, 23, 42, 0.34)',
                     background: speaker.colorTheme,
-                    flexShrink: 0,
                   }}
                 >
                   <img
@@ -183,34 +229,31 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                   />
                 </div>
 
-                {/* High-Contrast Comic Speech Bubble */}
+                {/* High-Contrast Comic Speech Bubble with Tail */}
                 <div
-                  className="anim-pop"
-                  style={{
-                    flex: 1,
-                    minWidth: 210,
-                    background: 'rgba(255, 255, 255, 0.95)',
-                    border: `3px solid ${speaker.accentHex}`,
-                    borderRadius: 20,
-                    padding: '0.9rem 1.05rem',
-                    boxShadow: '0 10px 26px rgba(15, 23, 42, 0.25)',
-                  }}
+                  className="rashi-comic-bubble rashi-bubble-enter"
+                  style={
+                    {
+                      border: `3px solid ${speaker.accentHex}`,
+                      '--bubble-accent': speaker.accentHex,
+                    } as React.CSSProperties
+                  }
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    <strong className="nikud-text" style={{ color: speaker.accentHex, fontSize: '0.98rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <strong className="nikud-text" style={{ color: speaker.accentHex, fontSize: '1rem' }}>
                       {speaker.nameNikud}
                     </strong>
                     <button
                       type="button"
                       className="btn-gold"
-                      style={{ padding: '0.28rem 0.7rem', fontSize: '0.82rem' }}
+                      style={{ padding: '0.28rem 0.72rem', fontSize: '0.82rem' }}
                       onClick={() => void playItemAudio(`${activeEpisode.id}_p${panelIdx}`, student.audioPrefs, panel.bubbleNikud)}
                     >
                       <Volume2 size={14} aria-hidden="true" />
                       הַשְׁמַע
                     </button>
                   </div>
-                  <p className="nikud-text" style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', lineHeight: 1.55, color: '#0F172A' }}>
+                  <p className="nikud-text" style={{ margin: '0 0 0.5rem', fontSize: '1.14rem', lineHeight: 1.6, color: '#0F172A' }}>
                     {panel.bubbleNikud}
                   </p>
                   <FrenchSupportPill
@@ -229,14 +272,24 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                 type="button"
                 className="btn-soft"
                 disabled={panelIdx === 0}
-                onClick={() => setPanelIdx((i) => Math.max(0, i - 1))}
+                onClick={() => {
+                  stopSpeech();
+                  setPanelIdx((i) => Math.max(0, i - 1));
+                }}
               >
                 <ArrowRight size={16} aria-hidden="true" />
                 סצנה קודמת
               </button>
 
               {panelIdx + 1 < activeEpisode.panels.length ? (
-                <button type="button" className="btn-primary" onClick={() => setPanelIdx((i) => i + 1)}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    stopSpeech();
+                    setPanelIdx((i) => i + 1);
+                  }}
+                >
                   לסצנה הבאה
                   <ArrowLeft size={16} aria-hidden="true" />
                 </button>
@@ -483,7 +536,7 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
               onClick={() => setSubTab('story')}
             >
               <BookOpen size={17} aria-hidden="true" />
-              פרקי העלילה (50 פרקים)
+              פרקי העלילה
             </button>
             <button
               type="button"
@@ -503,153 +556,356 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
         </div>
       )}
 
-      {/* SUBTAB 1: STORY CAMPAIGNS & EPISODES */}
-      {subTab === 'story' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {/* Campaign / Parallel Arc Switcher */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-            {(['saga-genizah', 'saga-hoopoe'] as SagaCampaignId[])
-              .filter((cid) => teacherUnlockedAll || availableCampaignIds.includes(cid))
-              .map((cid) => {
-                const meta = SAGA_CAMPAIGNS[cid];
-                const active = selectedCampaignTab === cid;
-                return (
-                  <button
-                    key={cid}
-                    type="button"
-                    className={active ? 'btn-gold' : 'btn-soft'}
-                    onClick={() => {
-                      setSelectedCampaignTab(cid);
-                      onSelectCampaign(cid);
+      {/* SUBTAB 1: FOCUSED STORY HUB (NEXT ACTIVE EPISODE + COMPACT LISTS + OWNED SIDE STORIES) */}
+      {subTab === 'story' && (() => {
+        const currentList = storySection === 'main' ? mainEpisodes : activeSideEpisodes;
+        const nextIdx = currentList.findIndex((ep) => !completedEpisodes.includes(ep.id));
+        const nextEp = nextIdx >= 0 ? currentList[nextIdx] : null;
+        const nextState = nextEp ? getEpisodeLockState(nextEp, nextIdx, currentList) : null;
+        const nextHero = nextEp
+          ? RASHI_HEROES.find((h) => h.id === (nextEp.requiredHeroId || nextEp.panels[0].speakerHeroId)) || RASHI_HEROES[0]
+          : RASHI_HEROES[0];
+
+        const completedList = currentList.filter((ep) => completedEpisodes.includes(ep.id));
+        const upcomingLockedList =
+          nextIdx >= 0
+            ? currentList.slice(nextIdx + 1).filter((ep) => !completedEpisodes.includes(ep.id))
+            : [];
+
+        const progressPct =
+          nextEp && nextEp.requiredTotalEffortPoints > 0
+            ? Math.min(100, Math.round((student.totalEffortPoints / nextEp.requiredTotalEffortPoints) * 100))
+            : 100;
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {/* Clean 2-section switcher: Main Story vs. My Owned Hero Stories */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className={storySection === 'main' ? 'btn-primary' : 'btn-soft'}
+                  onClick={() => setStorySection('main')}
+                >
+                  📖 העלילה הראשית
+                </button>
+                <button
+                  type="button"
+                  className={storySection === 'side' ? 'btn-primary' : 'btn-soft'}
+                  onClick={() => setStorySection('side')}
+                >
+                  🃏 עלילות הקלפים שלי ({visibleSideHeroes.length})
+                </button>
+              </div>
+
+              {storySection === 'main' && availableMainCampaigns.length > 1 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  {availableMainCampaigns.map((cid) => {
+                    const meta = SAGA_CAMPAIGNS[cid];
+                    const active = activeMainCampaignId === cid;
+                    return (
+                      <button
+                        key={cid}
+                        type="button"
+                        className={active ? 'btn-gold' : 'btn-soft'}
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.84rem' }}
+                        onClick={() => {
+                          setSelectedMainCampaign(cid);
+                          onSelectCampaign(cid);
+                        }}
+                      >
+                        {meta.badgeHe}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Owned Hero selector (only for heroes the student already unlocked in the album) */}
+            {storySection === 'side' && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+                {visibleSideHeroes.map((h) => {
+                  const active = activeSideHero.id === h.id;
+                  const heroDoneCount = RASHI_EPISODES.filter(
+                    (ep) => ep.campaignId === 'hero-side' && ep.requiredHeroId === h.id && completedEpisodes.includes(ep.id)
+                  ).length;
+                  return (
+                    <button
+                      key={h.id}
+                      type="button"
+                      className={active ? 'btn-gold' : 'btn-soft'}
+                      style={{ padding: '0.38rem 0.78rem', fontSize: '0.86rem' }}
+                      onClick={() => setSelectedSideHeroId(h.id)}
+                    >
+                      {h.nameNikud} ({heroDoneCount}/3)
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* CENTERPIECE: NEXT ACTIVE EPISODE SPOTLIGHT */}
+            {nextEp && nextState ? (
+              <section
+                className="game-card anim-pop"
+                style={{
+                  padding: '1.25rem',
+                  borderWidth: '3px',
+                  borderColor: nextState.unlocked ? nextHero.accentHex : '#CBD5E1',
+                  background: nextState.unlocked
+                    ? `linear-gradient(135deg, ${nextHero.colorTheme} 0%, #FFFFFF 60%, #FFFBEB 100%)`
+                    : 'linear-gradient(135deg, #F8FAFC 0%, #FFFFFF 100%)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', flexWrap: 'wrap' }}>
+                  <div
+                    style={{
+                      width: 96,
+                      aspectRatio: '3 / 4',
+                      borderRadius: 16,
+                      overflow: 'hidden',
+                      border: `3px solid ${nextHero.accentHex}`,
+                      background: '#FFFDF7',
+                      flexShrink: 0,
+                      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.14)',
                     }}
                   >
-                    {meta.badgeHe}
-                  </button>
-                );
-              })}
-
-            <button
-              type="button"
-              className={selectedCampaignTab === 'hero-side' ? 'btn-primary' : 'btn-soft'}
-              onClick={() => setSelectedCampaignTab('hero-side')}
-            >
-              🃏 עלילות מקבילות לדמויות (18 פרקים)
-            </button>
-          </div>
-
-          {selectedCampaignTab === 'hero-side' ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-muted)' }}>סנן לפי גיבור:</span>
-              <button
-                type="button"
-                className={selectedHeroFilter === 'all' ? 'btn-primary' : 'btn-soft'}
-                style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
-                onClick={() => setSelectedHeroFilter('all')}
-              >
-                כל הגיבורים
-              </button>
-              {RASHI_HEROES.map((h) => (
-                <button
-                  key={h.id}
-                  type="button"
-                  className={selectedHeroFilter === h.id ? 'btn-primary' : 'btn-soft'}
-                  style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
-                  onClick={() => setSelectedHeroFilter(h.id)}
-                >
-                  {h.nameNikud} {!ownedHeroes.includes(h.id) && '🔒'}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="game-card" style={{ background: '#FAF8F2', padding: '0.9rem 1rem' }}>
-              <h2 className="nikud-text" style={{ fontSize: '1.18rem', color: 'var(--teal-dark)' }}>
-                {SAGA_CAMPAIGNS[selectedCampaignTab].titleNikud}
-              </h2>
-              <p style={{ margin: '0.25rem 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                {SAGA_CAMPAIGNS[selectedCampaignTab].subtitleHe} • קצב נוכחי: <strong>{student.totalEffortPoints}</strong> נקודות מאמץ שצברת.
-              </p>
-            </div>
-          )}
-
-          {/* Collected Clues Strip */}
-          {collectedClues.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', background: '#FFFBEB', padding: '0.7rem 0.9rem', borderRadius: 16, border: '1.5px solid #FDE68A' }}>
-              <strong style={{ fontSize: '0.86rem', color: '#92400E' }}>תיבת הרמזים שלך:</strong>
-              {collectedClues.map((clue) => (
-                <span key={clue} className="pill-badge" style={{ background: '#FFFFFF', color: '#78350F', border: '1px solid #FCD34D', fontSize: '0.8rem' }}>
-                  {clue}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Episodes Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(265px, 1fr))', gap: '0.9rem' }}>
-            {filteredEpisodes.map((ep) => {
-              const unlocked = isEpisodeUnlocked(ep);
-              const done = completedEpisodes.includes(ep.id);
-              const hero = RASHI_HEROES.find((h) => h.id === (ep.requiredHeroId || ep.panels[0].speakerHeroId))!;
-              const neededPoints = Math.max(0, ep.requiredTotalEffortPoints - student.totalEffortPoints);
-
-              return (
-                <article
-                  key={ep.id}
-                  className="game-card"
-                  style={{
-                    padding: '1rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '0.7rem',
-                    borderColor: done ? '#16A34A' : unlocked ? hero.accentHex : 'var(--border-subtle)',
-                    background: done ? '#F0FDF4' : unlocked ? '#FFFFFF' : '#F8FAFC',
-                    opacity: unlocked ? 1 : 0.88,
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
-                      <span className="pill-badge" style={{ background: hero.colorTheme, color: hero.accentHex, fontSize: '0.74rem' }}>
-                        {ep.gateLabelHe}
-                      </span>
-                      {done ? (
-                        <CheckCircle2 size={18} color="#16A34A" />
-                      ) : unlocked ? (
-                        <span style={{ fontSize: '1.25rem' }}>{ep.clueEmoji}</span>
-                      ) : (
-                        <Lock size={16} color="#64748B" />
-                      )}
-                    </div>
-
-                    <h3 className="nikud-text" style={{ fontSize: '1.08rem', color: '#0F172A', marginBottom: '0.25rem' }}>
-                      {ep.titleNikud}
-                    </h3>
-                    <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      {ep.summaryHe}
-                    </p>
+                    <img
+                      src={resolvePublicUrl(nextHero.portraitPath)}
+                      alt={nextHero.nameNikud}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
                   </div>
 
-                  {unlocked ? (
-                    <button
-                      type="button"
-                      className={done ? 'btn-soft' : 'btn-gold'}
-                      onClick={() => startEpisode(ep)}
-                      style={{ width: '100%' }}
-                    >
-                      {done ? 'קְרָא וְשַׂחֵק שׁוּב' : 'הַפְעֵל פֶּרֶק קוֹמִיקְס 🎬'}
-                    </button>
-                  ) : (
-                    <div style={{ background: '#E2E8F0', padding: '0.55rem 0.7rem', borderRadius: 12, fontSize: '0.8rem', fontWeight: 700, color: '#334155' }}>
-                      {ep.requiredHeroId && !ownedHeroes.includes(ep.requiredHeroId)
-                        ? `🔒 רכוש באלבום את קלף ${hero.nameNikud} כדי לפתוח`
-                        : `🔒 ייפתח בעוד ${neededPoints} נקודות מאמץ (עוד תרגול!)`}
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', marginBottom: '0.45rem' }}>
+                      <span
+                        className="pill-badge"
+                        style={{ background: nextHero.accentHex, color: '#FFFFFF', fontSize: '0.78rem' }}
+                      >
+                        {storySection === 'main'
+                          ? `${SAGA_CAMPAIGNS[activeMainCampaignId].badgeHe} • פרק ${nextEp.episodeNumber} מתוך ${currentList.length}`
+                          : `עלילת ${activeSideHero.nameNikud} • פרק ${nextEp.episodeNumber} מתוך 3`}
+                      </span>
+                      <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.78rem' }}>
+                        {nextEp.clueEmoji} פרס: 🪙 {nextEp.rewardCoins}
+                      </span>
                     </div>
-                  )}
-                </article>
-              );
-            })}
+
+                    <h2 className="nikud-text" style={{ fontSize: '1.42rem', color: '#0F172A', margin: '0 0 0.3rem' }}>
+                      {nextEp.titleNikud}
+                    </h2>
+                    <p style={{ margin: '0 0 0.9rem', fontSize: '0.95rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                      {nextEp.summaryHe}
+                    </p>
+
+                    {nextState.unlocked ? (
+                      <button
+                        type="button"
+                        className="btn-gold"
+                        onClick={() => startEpisode(nextEp)}
+                        style={{ fontSize: '1.12rem', padding: '0.78rem 1.5rem' }}
+                      >
+                        התחל פרק {nextEp.episodeNumber} 🎬
+                      </button>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxWidth: 420 }}>
+                        <div style={{ height: 10, background: '#E2E8F0', borderRadius: 999, overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              width: `${progressPct}%`,
+                              height: '100%',
+                              background: 'linear-gradient(90deg, #F59E0B, #D97706)',
+                              borderRadius: 999,
+                            }}
+                          />
+                        </div>
+                        <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#92400E' }}>
+                          🔒 לפתיחת פרק {nextEp.episodeNumber}: {nextState.lockReason} ({student.totalEffortPoints}/{nextEp.requiredTotalEffortPoints} ⭐)
+                        </div>
+                        <div>
+                          <button type="button" className="btn-soft" onClick={onBack}>
+                            חזור למפת התרגול לצבור ⭐
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section
+                className="game-card anim-pop"
+                style={{
+                  textAlign: 'center',
+                  padding: '1.5rem 1.1rem',
+                  background: 'linear-gradient(135deg, #F0FDF4 0%, #FFFBEB 100%)',
+                  borderColor: '#86EFAC',
+                }}
+              >
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.35rem' }}>🏆</div>
+                <h2 className="nikud-text" style={{ fontSize: '1.35rem', color: '#166534', margin: '0 0 0.3rem' }}>
+                  כָּל הַכָּבוֹד! הִשְׁלַמְתָּ אֶת כָּל הַפְּרָקִים בָּעֲלִילָה זוֹ!
+                </h2>
+                <p style={{ margin: '0 0 0.85rem', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                  אפשר לצפות שוב בכל פרק מהרשימה למטה או להמשיך לעלילות אישיות של הקלפים שלך.
+                </p>
+                {storySection === 'main' && (
+                  <button type="button" className="btn-gold" onClick={() => setStorySection('side')}>
+                    🃏 לעלילות הקלפים שלי
+                  </button>
+                )}
+              </section>
+            )}
+
+            {/* Compact Collected Clues Strip */}
+            {collectedClues.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', background: '#FFFBEB', padding: '0.65rem 0.85rem', borderRadius: 16, border: '1.5px solid #FDE68A' }}>
+                <strong style={{ fontSize: '0.84rem', color: '#92400E' }}>🗝️ תיבת הרמזים ({collectedClues.length}):</strong>
+                {collectedClues.slice(0, 8).map((clue) => (
+                  <span key={clue} className="pill-badge" style={{ background: '#FFFFFF', color: '#78350F', border: '1px solid #FCD34D', fontSize: '0.78rem' }}>
+                    {clue}
+                  </span>
+                ))}
+                {collectedClues.length > 8 && (
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
+                    +{collectedClues.length - 8} נוספים
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* COMPACT COMPLETED EPISODES LIST (FOR REPLAY) */}
+            {completedList.length > 0 && (
+              <section className="game-card" style={{ padding: '0.95rem 1rem' }}>
+                <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.98rem', color: '#166534', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <CheckCircle2 size={18} color="#16A34A" aria-hidden="true" />
+                  פרקים שהושלמו ({completedList.length}) — לצפייה חוזרת
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {completedList.map((ep) => (
+                    <div
+                      key={ep.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.6rem',
+                        flexWrap: 'wrap',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: 12,
+                        background: '#F0FDF4',
+                        border: '1px solid #BBF7D0',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                        <span style={{ fontSize: '1.1rem' }}>{ep.clueEmoji}</span>
+                        <span className="nikud-text" style={{ fontWeight: 700, fontSize: '0.96rem', color: '#14532D' }}>
+                          {ep.titleNikud}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-soft"
+                        style={{ padding: '0.32rem 0.72rem', fontSize: '0.82rem' }}
+                        onClick={() => startEpisode(ep)}
+                      >
+                        צפה שוב
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* COMPACT UPCOMING LOCKED EPISODES LIST */}
+            {upcomingLockedList.length > 0 && (
+              <section className="game-card" style={{ padding: '0.95rem 1rem', background: '#F8FAFC' }}>
+                <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.98rem', color: '#334155', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Lock size={16} color="#64748B" aria-hidden="true" />
+                  הפרקים הבאים במסע ({upcomingLockedList.length})
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {upcomingLockedList.map((ep) => {
+                    const idx = currentList.findIndex((item) => item.id === ep.id);
+                    const state = getEpisodeLockState(ep, idx, currentList);
+                    return (
+                      <div
+                        key={ep.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.6rem',
+                          flexWrap: 'wrap',
+                          padding: '0.55rem 0.75rem',
+                          borderRadius: 12,
+                          background: '#FFFFFF',
+                          border: '1px solid #E2E8F0',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                          <Lock size={14} color="#94A3B8" aria-hidden="true" />
+                          <span className="nikud-text" style={{ fontWeight: 700, fontSize: '0.94rem', color: '#475569' }}>
+                            {ep.titleNikud}
+                          </span>
+                        </div>
+                        {teacherUnlockedAll ? (
+                          <button
+                            type="button"
+                            className="btn-soft"
+                            style={{ padding: '0.28rem 0.65rem', fontSize: '0.8rem' }}
+                            onClick={() => startEpisode(ep)}
+                          >
+                            פתח (תצוגת מורה)
+                          </button>
+                        ) : (
+                          <span
+                            className="pill-badge"
+                            style={{ background: '#E2E8F0', color: '#334155', fontSize: '0.76rem' }}
+                          >
+                            🔒 {state.lockReason || `השלם פרק ${ep.episodeNumber - 1}`}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Gentle link to Card Album if more personal hero stories can be unlocked */}
+            {storySection === 'side' && !teacherUnlockedAll && ownedHeroes.length < RASHI_HEROES.length && (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.6rem',
+                  padding: '0.8rem 1rem',
+                  borderRadius: 16,
+                  background: '#F5F3FF',
+                  border: '1.5px solid #DDD6FE',
+                }}
+              >
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#4C1D95' }}>
+                  🃏 יש עוד {RASHI_HEROES.length - ownedHeroes.length} דמויות באלבום — כל קלף שתשיג יפתח כאן עלילה אישית חדשה!
+                </span>
+                <button
+                  type="button"
+                  className="btn-gold"
+                  style={{ padding: '0.38rem 0.85rem', fontSize: '0.84rem' }}
+                  onClick={() => setSubTab('album')}
+                >
+                  לאלבום הקלפים ←
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* SUBTAB 2: TARYAG-STYLE GLOSSY TRADING CARD ALBUM */}
       {subTab === 'album' && (
@@ -735,8 +991,8 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                         type="button"
                         className="btn-gold"
                         onClick={() => {
-                          setSelectedCampaignTab('hero-side');
-                          setSelectedHeroFilter(hero.id);
+                          setStorySection('side');
+                          setSelectedSideHeroId(hero.id);
                           setSubTab('story');
                         }}
                       >
