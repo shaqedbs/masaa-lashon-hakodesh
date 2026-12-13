@@ -40,7 +40,7 @@ import {
   unlockRashiHero,
   updateStudent,
 } from './services/dataStore';
-import { playFrenchAudio, stopSpeech } from './services/speechEngine';
+import { playFrenchAudio, setLiveAudioSpeed, stopSpeech } from './services/speechEngine';
 import { AUDIO_SPEED_EVENT } from './utils/audioSpeed';
 import { AuthScreen } from './components/AuthScreen';
 import { PlacementQuest } from './components/PlacementQuest';
@@ -555,6 +555,7 @@ export function App() {
   }
 
   const handleAudioPrefsChange = (nextPrefs: AudioPrefs) => {
+    setLiveAudioSpeed(nextPrefs.speed);
     const next = updateStudent(db, activeStudent.id, (s) => ({
       ...s,
       audioPrefs: nextPrefs,

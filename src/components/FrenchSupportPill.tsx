@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, Volume2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, Square, Volume2 } from 'lucide-react';
 import type { StudentProfile } from '../types/models';
 import { playFrenchAudio, stopSpeech } from '../services/speechEngine';
 import { HoopoeMascot } from './HoopoeMascot';
@@ -37,12 +37,15 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
 }) => {
   const [unlocked, setUnlocked] = useState(!requireTryFirst);
   const [tryAloneNudge, setTryAloneNudge] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const playTokenRef = useRef(0);
   const titleId = useId();
 
   useEffect(() => {
     setUnlocked(!requireTryFirst);
     setTryAloneNudge(false);
+    setIsPlaying(false);
   }, [frKey, writtenFr, requireTryFirst]);
 
   if (isQuiz || (!alwaysAvailable && student.currentStation >= 5 && !student.inUlpan)) {
@@ -55,6 +58,30 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
 
   const isReadsFrench = student.frenchLiteracy === 'reads_french';
 
+  const startFrenchPlayback = () => {
+    const token = ++playTokenRef.current;
+    setIsPlaying(true);
+    void playFrenchAudio(frKey, student.audioPrefs, writtenFr).finally(() => {
+      if (playTokenRef.current === token) {
+        setIsPlaying(false);
+      }
+    });
+  };
+
+  const stopFrenchPlayback = () => {
+    playTokenRef.current += 1;
+    stopSpeech();
+    setIsPlaying(false);
+  };
+
+  const handleToggleFrenchPlayback = () => {
+    if (isPlaying) {
+      stopFrenchPlayback();
+    } else {
+      startFrenchPlayback();
+    }
+  };
+
   // Legacy immediate mode (used only for passive Ulpan Alef-Bet / Survival flashcards)
   if (!requireTryFirst) {
     if (!isReadsFrench) {
@@ -62,17 +89,17 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
         <button
           type="button"
           className="btn-soft"
-          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
+          onClick={handleToggleFrenchPlayback}
           style={{
-            background: '#F0F9FF',
-            borderColor: '#BAE6FD',
-            color: '#0369A1',
+            background: isPlaying ? '#FEE2E2' : '#F0F9FF',
+            borderColor: isPlaying ? '#F87171' : '#BAE6FD',
+            color: isPlaying ? '#991B1B' : '#0369A1',
             padding: compact ? '0.35rem 0.7rem' : '0.45rem 0.9rem',
             fontSize: compact ? '0.84rem' : '0.9rem',
           }}
         >
-          <Volume2 size={16} aria-hidden="true" />
-          <span>🇫🇷 {label} (שמיעה)</span>
+          {isPlaying ? <Square size={14} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+          <span>{isPlaying ? 'עצור הקראה בצרפתית' : `🇫🇷 ${label} (שמיעה)`}</span>
         </button>
       );
     }
@@ -98,15 +125,15 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
         )}
         <button
           type="button"
-          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
-          aria-label="האזן להסבר בצרפתית"
+          onClick={handleToggleFrenchPlayback}
+          aria-label={isPlaying ? 'עצור הקראה בצרפתית' : 'האזן להסבר בצרפתית'}
           style={{
             minBlockSize: 30,
             minInlineSize: 30,
             borderRadius: 8,
-            border: '1px solid #7DD3FC',
-            background: '#FFFFFF',
-            color: '#0369A1',
+            border: isPlaying ? '1px solid #DC2626' : '1px solid #7DD3FC',
+            background: isPlaying ? '#FEE2E2' : '#FFFFFF',
+            color: isPlaying ? '#991B1B' : '#0369A1',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.25rem',
@@ -115,8 +142,8 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
             fontSize: '0.8rem',
           }}
         >
-          <Volume2 size={14} aria-hidden="true" />
-          שמע
+          {isPlaying ? <Square size={13} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+          {isPlaying ? 'עצור' : 'שמע'}
         </button>
       </div>
     );
@@ -134,11 +161,11 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
     dialogRef.current?.close();
     setUnlocked(true);
     setTryAloneNudge(false);
-    void playFrenchAudio(frKey, student.audioPrefs, writtenFr);
+    startFrenchPlayback();
   };
 
   const handleTryAloneFirst = () => {
-    stopSpeech();
+    stopFrenchPlayback();
     dialogRef.current?.close();
     setTryAloneNudge(true);
   };
@@ -149,17 +176,17 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
         <button
           type="button"
           className="btn-soft"
-          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
+          onClick={handleToggleFrenchPlayback}
           style={{
-            background: '#F0F9FF',
-            borderColor: '#7DD3FC',
-            color: '#0369A1',
+            background: isPlaying ? '#FEE2E2' : '#F0F9FF',
+            borderColor: isPlaying ? '#F87171' : '#7DD3FC',
+            color: isPlaying ? '#991B1B' : '#0369A1',
             padding: compact ? '0.35rem 0.75rem' : '0.45rem 0.95rem',
             fontSize: compact ? '0.84rem' : '0.9rem',
           }}
         >
-          <Volume2 size={16} aria-hidden="true" />
-          <span>🇫🇷 שמע שוב בצרפתית</span>
+          {isPlaying ? <Square size={14} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+          <span>{isPlaying ? 'עצור הקראה בצרפתית' : '🇫🇷 שמע שוב בצרפתית'}</span>
         </button>
       );
     }
@@ -188,15 +215,15 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
         )}
         <button
           type="button"
-          onClick={() => void playFrenchAudio(frKey, student.audioPrefs, writtenFr)}
-          aria-label="האזן שוב לתרגום בצרפתית"
+          onClick={handleToggleFrenchPlayback}
+          aria-label={isPlaying ? 'עצור הקראה בצרפתית' : 'האזן שוב לתרגום בצרפתית'}
           style={{
             minBlockSize: 32,
             minInlineSize: 32,
             borderRadius: 8,
-            border: '1px solid #0284C7',
-            background: '#FFFFFF',
-            color: '#0369A1',
+            border: isPlaying ? '1px solid #DC2626' : '1px solid #0284C7',
+            background: isPlaying ? '#FEE2E2' : '#FFFFFF',
+            color: isPlaying ? '#991B1B' : '#0369A1',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.25rem',
@@ -205,8 +232,8 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
             fontSize: '0.8rem',
           }}
         >
-          <Volume2 size={14} aria-hidden="true" />
-          שמע שוב
+          {isPlaying ? <Square size={13} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+          {isPlaying ? 'עצור הקראה' : 'שמע שוב'}
         </button>
       </div>
     );

@@ -5,6 +5,7 @@ import { VOCAB_BANK } from '../src/data/vocabBank.ts';
 import { READING_DETECTIVE_BANK } from '../src/data/readingDetectiveBank.ts';
 import { SENTENCE_BANK } from '../src/data/sentenceBank.ts';
 import { PASSAGES_BANK } from '../src/data/passagesBank.ts';
+import { RASHI_EPISODES } from '../src/data/rashiSagaBank.ts';
 import {
   ULPAN_ALEFBET,
   ULPAN_MEANING_BRIDGE,
@@ -25,12 +26,50 @@ const MANIFEST_PATH = path.join(PUBLIC_DIR, 'audio', 'manifest.json');
 // Run `npm run audio:generate -- --seed-hashes` once to baseline existing files.
 const HASHES_PATH = path.resolve(process.cwd(), 'scripts', 'tts-hashes.json');
 const SEED_HASHES = process.argv.includes('--seed-hashes');
+const DRY_RUN = process.argv.includes('--dry-run');
 const hashes = fs.existsSync(HASHES_PATH) ? JSON.parse(fs.readFileSync(HASHES_PATH, 'utf8')) : {};
-const hashOf = (lang, text) => crypto.createHash('sha1').update(`${lang}|${text}`).digest('hex');
+
+// TTS Provider selection: Azure Neural TTS > Google Cloud TTS > translate_tts fallback
+const AZURE_KEY = process.env.AZURE_SPEECH_KEY?.trim() || '';
+const AZURE_REGION = process.env.AZURE_SPEECH_REGION?.trim() || '';
+const AZURE_HE_VOICE = process.env.AZURE_HE_VOICE?.trim() || 'he-IL-HilaNeural';
+const AZURE_FR_VOICE = process.env.AZURE_FR_VOICE?.trim() || 'fr-FR-DeniseNeural';
+
+const GOOGLE_TTS_KEY = process.env.GOOGLE_TTS_API_KEY?.trim() || '';
+const GOOGLE_HE_VOICE = process.env.GOOGLE_HE_VOICE?.trim() || 'he-IL-Wavenet-A';
+const GOOGLE_FR_VOICE = process.env.GOOGLE_FR_VOICE?.trim() || 'fr-FR-Neural2-A';
+
+const TTS_PROVIDER =
+  AZURE_KEY && AZURE_REGION ? 'azure' : GOOGLE_TTS_KEY ? 'google' : 'translate';
+
+function getProviderVoiceTag(lang) {
+  if (TTS_PROVIDER === 'azure') {
+    return `azure:${lang === 'fr' ? AZURE_FR_VOICE : AZURE_HE_VOICE}`;
+  }
+  if (TTS_PROVIDER === 'google') {
+    return `google:${lang === 'fr' ? GOOGLE_FR_VOICE : GOOGLE_HE_VOICE}`;
+  }
+  return '';
+}
+
+const hashOf = (lang, text) => {
+  const tag = getProviderVoiceTag(lang);
+  const payload = tag ? `${tag}|${lang}|${text}` : `${lang}|${text}`;
+  return crypto.createHash('sha1').update(payload).digest('hex');
+};
 
 fs.mkdirSync(ITEMS_DIR, { recursive: true });
 fs.mkdirSync(PASSAGES_DIR, { recursive: true });
 fs.mkdirSync(FR_DIR, { recursive: true });
+
+function escapeXml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
 
 function stripId3v2(buf) {
   if (buf.length >= 10 && buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
@@ -58,6 +97,70 @@ function splitFrenchChunks(text, maxLen = 170) {
   }
   if (rem) chunks.push(rem);
   return chunks;
+}
+
+async function fetchAzureNeuralTTS(text, lang = 'he', attempt = 1) {
+  const voice = lang === 'fr' ? AZURE_FR_VOICE : AZURE_HE_VOICE;
+  const xmlLang = lang === 'fr' ? 'fr-FR' : 'he-IL';
+  const ssml = `<speak version="1.0" xml:lang="${xmlLang}"><voice name="${voice}">${escapeXml(text)}</voice></speak>`;
+  const url = `https://${AZURE_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': AZURE_KEY,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        'User-Agent': 'masaa-lashon-hakodesh-tts',
+      },
+      body: ssml,
+    });
+    if (!res.ok) {
+      throw new Error(`Azure TTS HTTP ${res.status} (${lang}) for "${text.slice(0, 30)}"`);
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 400) {
+      throw new Error(`Azure TTS too small (${buf.length} bytes)`);
+    }
+    return buf;
+  } catch (err) {
+    if (attempt < 4) {
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+      return fetchAzureNeuralTTS(text, lang, attempt + 1);
+    }
+    throw err;
+  }
+}
+
+async function fetchGoogleCloudTTS(text, lang = 'he', attempt = 1) {
+  const voiceName = lang === 'fr' ? GOOGLE_FR_VOICE : GOOGLE_HE_VOICE;
+  const languageCode = lang === 'fr' ? 'fr-FR' : 'he-IL';
+  const url = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(GOOGLE_TTS_KEY)}`;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: { text },
+        voice: { languageCode, name: voiceName },
+        audioConfig: { audioEncoding: 'MP3' },
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`Google Cloud TTS HTTP ${res.status} (${lang}) for "${text.slice(0, 30)}"`);
+    }
+    const data = await res.json();
+    if (!data.audioContent) {
+      throw new Error('Google Cloud TTS missing audioContent');
+    }
+    return Buffer.from(data.audioContent, 'base64');
+  } catch (err) {
+    if (attempt < 4) {
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+      return fetchGoogleCloudTTS(text, lang, attempt + 1);
+    }
+    throw err;
+  }
 }
 
 async function fetchGoogleTTSChunk(text, lang = 'he', attempt = 1) {
@@ -91,20 +194,31 @@ async function synthesizeToFile(text, outPath, lang = 'he') {
   const hashKey = path.relative(PUBLIC_DIR, outPath);
   const h = hashOf(lang, text);
   const exists = fs.existsSync(outPath) && fs.statSync(outPath).size > 800;
-  if (exists && (SEED_HASHES || hashes[hashKey] === undefined)) {
+  if (exists && (SEED_HASHES || (TTS_PROVIDER === 'translate' && hashes[hashKey] === undefined))) {
     hashes[hashKey] = h;
     return 'cached';
   }
   if (exists && hashes[hashKey] === h) {
     return 'cached';
   }
-  const chunks = lang === 'fr' ? splitFrenchChunks(text, 170) : splitIntoTTSChunks(text, 170);
-  const buffers = [];
-  for (const chunk of chunks) {
-    const b = await fetchGoogleTTSChunk(chunk, lang);
-    buffers.push(b);
+  if (DRY_RUN) {
+    return 'pending';
   }
-  const finalBuf = Buffer.concat(buffers);
+
+  let finalBuf;
+  if (TTS_PROVIDER === 'azure') {
+    finalBuf = await fetchAzureNeuralTTS(text, lang);
+  } else if (TTS_PROVIDER === 'google') {
+    finalBuf = await fetchGoogleCloudTTS(text, lang);
+  } else {
+    const chunks = lang === 'fr' ? splitFrenchChunks(text, 170) : splitIntoTTSChunks(text, 170);
+    const buffers = [];
+    for (const chunk of chunks) {
+      const b = await fetchGoogleTTSChunk(chunk, lang);
+      buffers.push(b);
+    }
+    finalBuf = Buffer.concat(buffers);
+  }
   fs.writeFileSync(outPath, finalBuf);
   hashes[hashKey] = h;
   return 'generated';
@@ -114,6 +228,7 @@ async function runPool(tasks, concurrency = 4) {
   let idx = 0;
   let generated = 0;
   let cached = 0;
+  let pending = 0;
   let failed = 0;
   const errors = [];
 
@@ -124,6 +239,7 @@ async function runPool(tasks, concurrency = 4) {
       try {
         const res = await synthesizeToFile(task.text, task.outPath, task.lang);
         if (res === 'generated') generated++;
+        else if (res === 'pending') pending++;
         else cached++;
       } catch (err) {
         failed++;
@@ -133,7 +249,7 @@ async function runPool(tasks, concurrency = 4) {
   }
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  return { generated, cached, failed, errors };
+  return { generated, cached, pending, failed, errors };
 }
 
 async function main() {
@@ -183,7 +299,7 @@ async function main() {
     addFrench(s.id, s.explanationFr);
   }
 
-  // 5. Passages
+  // 5. All 42 Passages (Hebrew sentences + glossary + full French translation)
   for (const p of PASSAGES_BANK) {
     addItem(`${p.id}_title`, p.titleNikud);
     const pSentences = [];
@@ -199,6 +315,10 @@ async function main() {
       pSentences.push(sentUrls);
     });
     manifest.passages[p.id] = pSentences;
+
+    if (p.translationFr) {
+      addFrench(`${p.id}_full`, p.translationFr);
+    }
 
     for (let gi = 0; gi < p.glossary.length; gi++) {
       const g = p.glossary[gi];
@@ -255,6 +375,16 @@ async function main() {
     addFrench(h.id, h.fr);
   }
 
+  // 7. Rashi Club Comic Panels (all 50 episodes × 3 panels = 150 Hebrew + 150 French)
+  for (const ep of RASHI_EPISODES) {
+    ep.panels.forEach((panel, pIdx) => {
+      addItem(`${ep.id}_p${pIdx}`, panel.bubbleNikud);
+      if (panel.hintFr) {
+        addFrench(`${ep.id}_p${pIdx}`, panel.hintFr);
+      }
+    });
+  }
+
   if (SEED_HASHES) {
     // Seed mode: only record hashes of existing files, never call the network.
     for (const t of tasks) {
@@ -262,13 +392,19 @@ async function main() {
       if (fs.existsSync(t.outPath)) hashes[k] = hashOf(t.lang, t.text);
     }
     fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
-    console.log(`Seeded ${Object.keys(hashes).length} hashes.`);
+    console.log(`Seeded ${Object.keys(hashes).length} hashes (provider: ${TTS_PROVIDER}).`);
     return;
   }
 
-  console.log(`Starting Hebrew + French TTS MP3 generation for ${tasks.length} tracks...`);
+  console.log(
+    `[audio:generate] provider=${TTS_PROVIDER}${DRY_RUN ? ' (DRY RUN)' : ''} | total tasks=${tasks.length} | passages=${Object.keys(manifest.passages).length} | items=${Object.keys(manifest.items).length} | fr=${Object.keys(manifest.fr).length}`
+  );
   const summary = await runPool(tasks, 4);
   console.log('TTS summary:', summary);
+
+  if (DRY_RUN) {
+    return;
+  }
 
   if (summary.failed > 0) {
     console.error('Errors:', summary.errors.slice(0, 10));
@@ -279,7 +415,9 @@ async function main() {
 
   fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
   fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
-  console.log(`Saved manifest to ${MANIFEST_PATH} (items: ${Object.keys(manifest.items).length}, fr: ${Object.keys(manifest.fr).length})`);
+  console.log(
+    `Saved manifest to ${MANIFEST_PATH} (passages: ${Object.keys(manifest.passages).length}, items: ${Object.keys(manifest.items).length}, fr: ${Object.keys(manifest.fr).length})`
+  );
 }
 
 main().catch((err) => {

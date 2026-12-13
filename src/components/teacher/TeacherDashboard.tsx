@@ -37,7 +37,7 @@ import {
   ERROR_CATEGORY_LABELS_HE,
   averageMastery,
 } from '../../services/adaptiveEngine';
-import { getMultiYearHolidaySchedule, toIsoDate } from '../../services/hebrewCalendar';
+import { getHolidayMeta, getMultiYearHolidaySchedule, toIsoDate } from '../../services/hebrewCalendar';
 import {
   clearDemoStudentsForLaunch,
   ensureClassroom,
@@ -45,11 +45,13 @@ import {
   resetDemoDatabase,
   resetStudentPin,
   startNewStorySeason,
+  undoLastStorySeason,
   updateStoryConfig,
   updateStudent,
 } from '../../services/dataStore';
 import { ClassPointsPanel } from './ClassPointsPanel';
 import { SAGA_CAMPAIGNS } from '../../data/rashiSagaBank';
+import { PASSAGES_BANK } from '../../data/passagesBank';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
 
@@ -78,6 +80,31 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
   const [statusBanner, setStatusBanner] = useState('');
   const demoClearDialogRef = useRef<HTMLDialogElement>(null);
+  const confirmDialogRef = useRef<HTMLDialogElement>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    description: string;
+    note?: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
+
+  const openConfirm = (cfg: {
+    title: string;
+    description: string;
+    note?: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  }) => {
+    setPendingConfirm(cfg);
+    setTimeout(() => {
+      if (confirmDialogRef.current && !confirmDialogRef.current.open) {
+        confirmDialogRef.current.showModal();
+      }
+    }, 0);
+  };
 
   // Add student state
   const [newStuName, setNewStuName] = useState('');
@@ -146,9 +173,16 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   };
 
   const handleResetPin = (stu: StudentProfile) => {
-    const nextDb = resetStudentPin(db, stu.id, '1234');
-    onUpdateDb(nextDb);
-    setStatusBanner(`🔑 הקוד של ${stu.name} אופס ל-1234.`);
+    openConfirm({
+      title: `🔑 איפוס קוד הכניסה של ${stu.name}`,
+      description: `פעולה זו תחזיר את קוד הכניסה של ${stu.name} לברירת המחדל (1234). התקדמות התלמיד, המטבעות והקלפים לא ייפגעו.`,
+      confirmLabel: 'כן, אפס קוד ל-1234',
+      onConfirm: () => {
+        const nextDb = resetStudentPin(db, stu.id, '1234');
+        onUpdateDb(nextDb);
+        setStatusBanner(`🔑 הקוד של ${stu.name} אופס ל-1234.`);
+      },
+    });
   };
 
   const handleToggleFrenchLiteracy = (stu: StudentProfile) => {
@@ -353,10 +387,20 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           <button
             type="button"
             className="btn-soft"
-            onClick={() => {
-              onUpdateDb(resetDemoDatabase());
-              setStatusBanner('נתוני ההדגמה אופסו בהצלחה.');
-            }}
+            onClick={() =>
+              openConfirm({
+                title: '🔄 איפוס מלא לנתוני הדגמה',
+                description:
+                  'פעולה זו תחזיר את כל הנתונים המקומיים במכשיר זה למצב ההדגמה הראשוני. תלמידים, משימות ונקודות שנשמרו מקומית יימחקו.',
+                note: 'מומלץ לשימוש לבדיקות בלבד, לא לאחר שהתחלתם לעבוד עם תלמידים אמיתיים.',
+                confirmLabel: 'כן, אפס לנתוני הדגמה',
+                danger: true,
+                onConfirm: () => {
+                  onUpdateDb(resetDemoDatabase());
+                  setStatusBanner('נתוני ההדגמה אופסו בהצלחה.');
+                },
+              })
+            }
           >
             <RotateCcw size={15} aria-hidden="true" />
             איפוס הדגמה
@@ -573,17 +617,48 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   בחרו אילו עלילות פתוחות במקביל (לכמה חודשים), פתחו פרקים חופשית או התחילו עלילה / עונה חדשה לכל בית הספר.
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn-gold"
-                onClick={() => {
-                  onUpdateDb(startNewStorySeason(db, db.storyConfig.activeCampaigns));
-                  setStatusBanner(`✨ הופעלה עונה ${db.storyConfig.seasonNumber + 1} חדשה לחבורת רש״י!`);
-                }}
-              >
-                <Sparkles size={16} aria-hidden="true" />
-                התחל עלילה / עונה חדשה
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+                {db.storyConfig.previousSeasonSnapshot && (
+                  <button
+                    type="button"
+                    className="btn-soft"
+                    onClick={() => {
+                      const prevNum = db.storyConfig.previousSeasonSnapshot?.seasonNumber ?? 1;
+                      openConfirm({
+                        title: `↩️ חזרה לעונה הקודמת (עונה ${prevNum})`,
+                        description: `פעולה זו תחזיר את מספר העונה ל-${prevNum} ותשחזר לכל תלמיד את העלילה הפעילה שבה היה לפני השינוי. התקדמות הפרקים, הרמזים והקלפים נשמרים.`,
+                        confirmLabel: `כן, חזור לעונה ${prevNum}`,
+                        onConfirm: () => {
+                          onUpdateDb(undoLastStorySeason(db));
+                          setStatusBanner(`↩️ הוחזרה בהצלחה עונה ${prevNum} של חבורת רש״י.`);
+                        },
+                      });
+                    }}
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                    חזור לעונה הקודמת (עונה {db.storyConfig.previousSeasonSnapshot.seasonNumber})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-gold"
+                  onClick={() =>
+                    openConfirm({
+                      title: `✨ הפעלת עונה ${db.storyConfig.seasonNumber + 1} בחבורת רש״י`,
+                      description: `פעולה זו תעלה את מספר העונה ל-${db.storyConfig.seasonNumber + 1} ותחזיר את הלשונית הפעילה של התלמידים לעלילה הראשית. התקדמות התלמידים, הפרקים שהושלמו, הקלפים והמטבעות לא יימחקו.`,
+                      note: 'לחצת בטעות? ניתן יהיה לחזור מיד לעונה הקודמת באמצעות כפתור "חזור לעונה הקודמת".',
+                      confirmLabel: `כן, הפעל עונה ${db.storyConfig.seasonNumber + 1}`,
+                      onConfirm: () => {
+                        onUpdateDb(startNewStorySeason(db, db.storyConfig.activeCampaigns));
+                        setStatusBanner(`✨ הופעלה עונה ${db.storyConfig.seasonNumber + 1} חדשה לחבורת רש״י!`);
+                      },
+                    })
+                  }
+                >
+                  <Sparkles size={16} aria-hidden="true" />
+                  התחל עלילה / עונה חדשה
+                </button>
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
@@ -896,6 +971,114 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 </button>
               ))}
             </div>
+
+            {previewHolidayOverride && (() => {
+              const meta = getHolidayMeta(previewHolidayOverride);
+              const passage = PASSAGES_BANK.find((p) => p.id === meta.passageId);
+              const sampleQ = passage?.questions?.[0];
+              const previewStudent = scopedStudents[0] || db.students[0];
+              return (
+                <div
+                  className="anim-pop"
+                  style={{
+                    marginTop: '1rem',
+                    background: '#FFFFFF',
+                    border: '2px solid #F59E0B',
+                    borderRadius: 16,
+                    padding: '1rem 1.15rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem' }}>
+                    <div>
+                      <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.78rem', marginBottom: '0.3rem' }}>
+                        🕯️ תצוגה מקדימה חיה • {meta.sourceNote}
+                      </span>
+                      <h3 className="nikud-text" style={{ margin: 0, fontSize: '1.22rem', color: 'var(--teal-dark)' }}>
+                        {passage ? passage.titleNikud : meta.titleHe}
+                      </h3>
+                      {passage && (
+                        <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                          {meta.titleHe} • {passage.subtitleHe}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn-gold"
+                      onClick={() => {
+                        onSetPreviewHoliday(previewHolidayOverride);
+                        if (previewStudent) {
+                          onPreviewStudentMode(previewStudent);
+                        } else if (onEnterTeacherInspector) {
+                          onEnterTeacherInspector();
+                        }
+                      }}
+                    >
+                      <Sparkles size={16} aria-hidden="true" />
+                      פתח במסך התלמיד לחג זה
+                    </button>
+                  </div>
+
+                  {passage?.paragraphsNikud?.[0] && (
+                    <div
+                      style={{
+                        background: '#FAF8F2',
+                        borderRadius: 12,
+                        padding: '0.75rem 0.95rem',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
+                        פסקת פתיחה מתוך קטע הקריאה:
+                      </div>
+                      <p className="nikud-text" style={{ margin: 0, fontSize: '1.08rem', lineHeight: 1.75, color: '#0F172A' }}>
+                        {passage.paragraphsNikud[0]}
+                      </p>
+                    </div>
+                  )}
+
+                  {sampleQ && (
+                    <div
+                      style={{
+                        background: '#F0FDFA',
+                        borderRadius: 12,
+                        padding: '0.75rem 0.95rem',
+                        border: '1px solid #99F6E4',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0F766E', marginBottom: '0.25rem' }}>
+                        שאלה לדוגמה מתוך מערך החג:
+                      </div>
+                      <div className="nikud-text" style={{ fontWeight: 700, fontSize: '1.02rem', color: '#0F172A', marginBottom: '0.4rem' }}>
+                        {sampleQ.promptNikud}
+                      </div>
+                      {sampleQ.optionsNikud && sampleQ.optionsNikud.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                          {sampleQ.optionsNikud.map((opt, idx) => (
+                            <span
+                              key={idx}
+                              className="pill-badge nikud-text"
+                              style={{
+                                background: idx === sampleQ.correctIndex ? '#DCFCE7' : '#FFFFFF',
+                                color: idx === sampleQ.correctIndex ? '#166534' : '#334155',
+                                border: idx === sampleQ.correctIndex ? '1px solid #86EFAC' : '1px solid #CBD5E1',
+                                fontSize: '0.84rem',
+                              }}
+                            >
+                              {idx === sampleQ.correctIndex ? '✓ ' : ''}{opt}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </section>
 
           <section className="game-card">
@@ -924,6 +1107,57 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           </section>
         </div>
       )}
+
+      {/* Generic Confirmation Modal for Sensitive Teacher Actions */}
+      <dialog ref={confirmDialogRef} closedby="any" aria-labelledby="teacher-confirm-title">
+        {pendingConfirm && (
+          <div style={{ padding: '1.5rem', maxWidth: 460 }}>
+            <h2
+              id="teacher-confirm-title"
+              style={{
+                fontSize: '1.22rem',
+                color: pendingConfirm.danger ? '#991B1B' : 'var(--teal-dark)',
+                margin: '0 0 0.6rem',
+              }}
+            >
+              {pendingConfirm.title}
+            </h2>
+            <p style={{ margin: '0 0 0.85rem', color: '#334155', lineHeight: 1.6, fontSize: '0.94rem' }}>
+              {pendingConfirm.description}
+            </p>
+            {pendingConfirm.note && (
+              <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: 'var(--text-muted)', background: '#FAF8F2', padding: '0.55rem 0.75rem', borderRadius: 10 }}>
+                💡 {pendingConfirm.note}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-soft"
+                onClick={() => {
+                  confirmDialogRef.current?.close();
+                  setPendingConfirm(null);
+                }}
+              >
+                ביטול
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                style={pendingConfirm.danger ? { background: '#DC2626', borderColor: '#B91C1C' } : undefined}
+                onClick={() => {
+                  const fn = pendingConfirm.onConfirm;
+                  confirmDialogRef.current?.close();
+                  setPendingConfirm(null);
+                  fn();
+                }}
+              >
+                {pendingConfirm.confirmLabel}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
 
       {/* Confirm Demo Wipe Dialog for Real School Launch */}
       <dialog ref={demoClearDialogRef} aria-labelledby="clear-demo-title">

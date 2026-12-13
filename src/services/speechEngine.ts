@@ -1,6 +1,6 @@
 import type { AudioPrefs } from '../types/models';
-import { cleanHebrewForTTS } from '../utils/hebrewText';
-import { normalizeSpeed } from '../utils/audioSpeed';
+import { cleanHebrewForTTS, splitSentences, stripNikud } from '../utils/hebrewText';
+import { AUDIO_SPEED_EVENT, normalizeSpeed } from '../utils/audioSpeed';
 
 export interface AudioManifest {
   items: Record<string, string>;
@@ -12,8 +12,45 @@ let cachedManifest: AudioManifest | null = null;
 let manifestPromise: Promise<AudioManifest> | null = null;
 
 let activeAudio: HTMLAudioElement | null = null;
+let activeAudioFinish: (() => void) | null = null;
+let activeUtteranceSpeedRestart: (() => void) | null = null;
 let activeAbort = false;
 let audioCtx: AudioContext | null = null;
+let liveSpeed: number | null = null;
+let lastPassagePos: { passageId: string; pIdx: number; sIdx: number } | null = null;
+
+export function setLiveAudioSpeed(speed: number): void {
+  const norm = normalizeSpeed(speed);
+  liveSpeed = norm;
+  if (activeAudio) {
+    try {
+      activeAudio.playbackRate = norm;
+    } catch {
+      // ignore
+    }
+  }
+  if (activeUtteranceSpeedRestart) {
+    activeUtteranceSpeedRestart();
+  }
+}
+
+export function getLastPassagePosition(passageId: string): { pIdx: number; sIdx: number } | null {
+  if (!lastPassagePos || lastPassagePos.passageId !== passageId) return null;
+  return { pIdx: lastPassagePos.pIdx, sIdx: lastPassagePos.sIdx };
+}
+
+function getEffectiveSpeed(prefs: AudioPrefs): number {
+  return normalizeSpeed(liveSpeed ?? prefs.speed);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(AUDIO_SPEED_EVENT, (e: Event) => {
+    const speed = (e as CustomEvent<{ speed: number }>).detail?.speed;
+    if (typeof speed === 'number') {
+      setLiveAudioSpeed(speed);
+    }
+  });
+}
 
 export function resolvePublicUrl(
   relPath: string,
@@ -42,7 +79,9 @@ export async function loadAudioManifest(): Promise<AudioManifest> {
 
 export function stopSpeech(): void {
   activeAbort = true;
+  activeUtteranceSpeedRestart = null;
   if (activeAudio) {
+    const finish = activeAudioFinish;
     try {
       activeAudio.pause();
       activeAudio.currentTime = 0;
@@ -50,6 +89,8 @@ export function stopSpeech(): void {
       // ignore
     }
     activeAudio = null;
+    activeAudioFinish = null;
+    finish?.();
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
@@ -64,7 +105,7 @@ function playSingleAudioUrl(url: string, prefs: AudioPrefs, skipWarmEq = false):
   return new Promise((resolve) => {
     const resolvedUrl = resolvePublicUrl(url);
     const audio = new Audio(resolvedUrl);
-    audio.playbackRate = normalizeSpeed(prefs.speed);
+    audio.playbackRate = getEffectiveSpeed(prefs);
     if ('preservesPitch' in audio) {
       audio.preservesPitch = true;
     }
@@ -99,11 +140,18 @@ function playSingleAudioUrl(url: string, prefs: AudioPrefs, skipWarmEq = false):
       }
     }
 
-    activeAudio = audio;
+    let settled = false;
     const finish = () => {
-      if (activeAudio === audio) activeAudio = null;
+      if (settled) return;
+      settled = true;
+      if (activeAudio === audio) {
+        activeAudio = null;
+        activeAudioFinish = null;
+      }
       resolve();
     };
+    activeAudio = audio;
+    activeAudioFinish = finish;
     audio.onended = finish;
     audio.onerror = finish;
     audio.play().catch(finish);
@@ -116,17 +164,60 @@ function playBrowserFallbackTTS(text: string, prefs: AudioPrefs, lang: 'he-IL' |
       resolve();
       return;
     }
-    const clean = lang === 'he-IL' ? cleanHebrewForTTS(text) : text;
-    const utter = new SpeechSynthesisUtterance(clean);
-    utter.lang = lang;
-    utter.rate = normalizeSpeed(prefs.speed);
-    const voices = window.speechSynthesis.getVoices();
-    const prefix = lang.slice(0, 2);
-    const matched = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
-    if (matched) utter.voice = matched;
-    utter.onend = () => resolve();
-    utter.onerror = () => resolve();
-    window.speechSynthesis.speak(utter);
+    // Strip Hebrew nikud before browser speechSynthesis to prevent robotic stuttering mid-word
+    const clean = lang === 'he-IL' ? stripNikud(cleanHebrewForTTS(text)) : text.trim();
+    if (!clean) {
+      resolve();
+      return;
+    }
+
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      activeUtteranceSpeedRestart = null;
+      resolve();
+    };
+
+    const speakNow = () => {
+      if (settled || activeAbort) {
+        finish();
+        return;
+      }
+      let restartedForSpeed = false;
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = lang;
+      utter.rate = getEffectiveSpeed(prefs);
+      const voices = window.speechSynthesis.getVoices();
+      const prefix = lang.slice(0, 2);
+      const matched = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+      if (matched) utter.voice = matched;
+
+      activeUtteranceSpeedRestart = () => {
+        if (settled || activeAbort) return;
+        restartedForSpeed = true;
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore
+        }
+        setTimeout(() => {
+          if (!settled && !activeAbort) {
+            speakNow();
+          }
+        }, 30);
+      };
+
+      const done = () => {
+        if (restartedForSpeed) return;
+        finish();
+      };
+      utter.onend = done;
+      utter.onerror = done;
+      window.speechSynthesis.speak(utter);
+    };
+
+    speakNow();
   });
 }
 
@@ -138,6 +229,7 @@ export async function playItemAudio(
 ): Promise<void> {
   stopSpeech();
   activeAbort = false;
+  if (liveSpeed === null) liveSpeed = normalizeSpeed(prefs.speed);
 
   if (customAudioDataUrl) {
     await playSingleAudioUrl(customAudioDataUrl, prefs);
@@ -165,6 +257,7 @@ export async function playFrenchAudio(
 ): Promise<void> {
   stopSpeech();
   activeAbort = false;
+  if (liveSpeed === null) liveSpeed = normalizeSpeed(prefs.speed);
 
   const manifest = await loadAudioManifest();
   if (activeAbort) return;
@@ -176,7 +269,16 @@ export async function playFrenchAudio(
   }
 
   if (fallbackFrText) {
-    await playBrowserFallbackTTS(fallbackFrText, prefs, 'fr-FR');
+    const sentences = splitSentences(fallbackFrText);
+    const list = sentences.length > 0 ? sentences : [fallbackFrText];
+    for (let i = 0; i < list.length; i++) {
+      if (activeAbort) return;
+      await playBrowserFallbackTTS(list[i], prefs, 'fr-FR');
+      if (activeAbort) return;
+      if (i + 1 < list.length) {
+        await new Promise((r) => setTimeout(r, 180));
+      }
+    }
   }
 }
 
@@ -184,29 +286,54 @@ export async function playPassageAudio(
   passageId: string,
   prefs: AudioPrefs,
   onSentenceChange?: (pos: { pIdx: number; sIdx: number } | null) => void,
-  fallbackParagraphs?: string[]
+  fallbackParagraphs?: string[],
+  startPos?: { pIdx: number; sIdx: number }
 ): Promise<void> {
   stopSpeech();
   activeAbort = false;
+  if (liveSpeed === null) liveSpeed = normalizeSpeed(prefs.speed);
 
   const manifest = await loadAudioManifest();
   if (activeAbort) return;
 
+  const startP = startPos?.pIdx ?? 0;
+  const startS = startPos?.sIdx ?? 0;
+
   const paraUrls = manifest.passages[passageId];
   if (!paraUrls) {
     if (fallbackParagraphs?.length) {
-      await playBrowserFallbackTTS(fallbackParagraphs.join('. '), prefs, 'he-IL');
+      for (let pIdx = startP; pIdx < fallbackParagraphs.length; pIdx++) {
+        const sents = splitSentences(fallbackParagraphs[pIdx]);
+        const initialS = pIdx === startP ? startS : 0;
+        for (let sIdx = initialS; sIdx < sents.length; sIdx++) {
+          if (activeAbort) {
+            onSentenceChange?.(null);
+            return;
+          }
+          lastPassagePos = { passageId, pIdx, sIdx };
+          onSentenceChange?.({ pIdx, sIdx });
+          await playBrowserFallbackTTS(sents[sIdx], prefs, 'he-IL');
+          if (activeAbort) {
+            onSentenceChange?.(null);
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 220));
+        }
+      }
     }
+    lastPassagePos = null;
     onSentenceChange?.(null);
     return;
   }
 
-  for (let pIdx = 0; pIdx < paraUrls.length; pIdx++) {
-    for (let sIdx = 0; sIdx < paraUrls[pIdx].length; sIdx++) {
+  for (let pIdx = startP; pIdx < paraUrls.length; pIdx++) {
+    const initialS = pIdx === startP ? startS : 0;
+    for (let sIdx = initialS; sIdx < paraUrls[pIdx].length; sIdx++) {
       if (activeAbort) {
         onSentenceChange?.(null);
         return;
       }
+      lastPassagePos = { passageId, pIdx, sIdx };
       onSentenceChange?.({ pIdx, sIdx });
       await playSingleAudioUrl(paraUrls[pIdx][sIdx], prefs);
       if (activeAbort) {
@@ -216,5 +343,6 @@ export async function playPassageAudio(
       await new Promise((r) => setTimeout(r, 260));
     }
   }
+  lastPassagePos = null;
   onSentenceChange?.(null);
 }

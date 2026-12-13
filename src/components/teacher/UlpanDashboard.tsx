@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   BookOpenCheck,
@@ -7,6 +7,7 @@ import {
   MessageSquarePlus,
   Play,
   Plus,
+  RotateCcw,
   ScanLine,
   Search,
   Sparkles,
@@ -33,6 +34,7 @@ import {
   addUlpanWorksheetPack,
   saveDatabase,
   startNewStorySeason,
+  undoLastStorySeason,
   updateStoryConfig,
   updateStudent,
 } from '../../services/dataStore';
@@ -87,6 +89,29 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
   const [selectedClassFilter, setSelectedClassFilter] = useState<string>('all');
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
   const [statusMsg, setStatusMsg] = useState('');
+  const confirmDialogRef = useRef<HTMLDialogElement>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    description: string;
+    note?: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
+
+  const openConfirm = (cfg: {
+    title: string;
+    description: string;
+    note?: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) => {
+    setPendingConfirm(cfg);
+    setTimeout(() => {
+      if (confirmDialogRef.current && !confirmDialogRef.current.open) {
+        confirmDialogRef.current.showModal();
+      }
+    }, 0);
+  };
 
   // Worksheet scanner state
   const [wsTitle, setWsTitle] = useState('');
@@ -978,16 +1003,47 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
                 <BookOpen size={19} aria-hidden="true" />
                 ניהול עלילות חבורת רש״י (עונה {db.storyConfig.seasonNumber})
               </h2>
-              <button
-                type="button"
-                className="btn-gold"
-                onClick={() => {
-                  onUpdateDb(startNewStorySeason(db, db.storyConfig.activeCampaigns));
-                  setStatusMsg(`✨ הופעלה עונה ${db.storyConfig.seasonNumber + 1} חדשה לחבורת רש״י!`);
-                }}
-              >
-                ✨ התחל עלילה / עונה חדשה
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+                {db.storyConfig.previousSeasonSnapshot && (
+                  <button
+                    type="button"
+                    className="btn-soft"
+                    onClick={() => {
+                      const prevNum = db.storyConfig.previousSeasonSnapshot?.seasonNumber ?? 1;
+                      openConfirm({
+                        title: `↩️ חזרה לעונה הקודמת (עונה ${prevNum})`,
+                        description: `פעולה זו תחזיר את מספר העונה ל-${prevNum} ותשחזר לכל תלמיד את העלילה הפעילה שבה היה לפני השינוי. התקדמות הפרקים, הרמזים והקלפים נשמרים.`,
+                        confirmLabel: `כן, חזור לעונה ${prevNum}`,
+                        onConfirm: () => {
+                          onUpdateDb(undoLastStorySeason(db));
+                          setStatusMsg(`↩️ הוחזרה בהצלחה עונה ${prevNum} של חבורת רש״י.`);
+                        },
+                      });
+                    }}
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                    חזור לעונה הקודמת (עונה {db.storyConfig.previousSeasonSnapshot.seasonNumber})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-gold"
+                  onClick={() =>
+                    openConfirm({
+                      title: `✨ הפעלת עונה ${db.storyConfig.seasonNumber + 1} בחבורת רש״י`,
+                      description: `פעולה זו תעלה את מספר העונה ל-${db.storyConfig.seasonNumber + 1} ותחזיר את הלשונית הפעילה של התלמידים לעלילה הראשית. התקדמות התלמידים, הפרקים שהושלמו, הקלפים והמטבעות לא יימחקו.`,
+                      note: 'לחצת בטעות? ניתן יהיה לחזור מיד לעונה הקודמת באמצעות כפתור "חזור לעונה הקודמת".',
+                      confirmLabel: `כן, הפעל עונה ${db.storyConfig.seasonNumber + 1}`,
+                      onConfirm: () => {
+                        onUpdateDb(startNewStorySeason(db, db.storyConfig.activeCampaigns));
+                        setStatusMsg(`✨ הופעלה עונה ${db.storyConfig.seasonNumber + 1} חדשה לחבורת רש״י!`);
+                      },
+                    })
+                  }
+                >
+                  ✨ התחל עלילה / עונה חדשה
+                </button>
+              </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
               {(['saga-genizah', 'saga-hoopoe'] as SagaCampaignId[]).map((cid) => {
@@ -1073,6 +1129,49 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Confirmation Modal for Sensitive Ulpan Teacher Actions */}
+      <dialog ref={confirmDialogRef} closedby="any" aria-labelledby="ulpan-confirm-title">
+        {pendingConfirm && (
+          <div style={{ padding: '1.5rem', maxWidth: 460 }}>
+            <h2 id="ulpan-confirm-title" style={{ fontSize: '1.22rem', color: '#4C1D95', margin: '0 0 0.6rem' }}>
+              {pendingConfirm.title}
+            </h2>
+            <p style={{ margin: '0 0 0.85rem', color: '#334155', lineHeight: 1.6, fontSize: '0.94rem' }}>
+              {pendingConfirm.description}
+            </p>
+            {pendingConfirm.note && (
+              <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: 'var(--text-muted)', background: '#FAF8F2', padding: '0.55rem 0.75rem', borderRadius: 10 }}>
+                💡 {pendingConfirm.note}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-soft"
+                onClick={() => {
+                  confirmDialogRef.current?.close();
+                  setPendingConfirm(null);
+                }}
+              >
+                ביטול
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  const fn = pendingConfirm.onConfirm;
+                  confirmDialogRef.current?.close();
+                  setPendingConfirm(null);
+                  fn();
+                }}
+              >
+                {pendingConfirm.confirmLabel}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 };

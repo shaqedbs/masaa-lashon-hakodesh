@@ -89,6 +89,14 @@ const HOLIDAY_META: Record<HolidayKey, { titleHe: string; passageId: string; sou
   },
 };
 
+export function getHolidayMeta(holidayKey: HolidayKey): {
+  titleHe: string;
+  passageId: string;
+  sourceNote: string;
+} {
+  return HOLIDAY_META[holidayKey];
+}
+
 export function toIsoDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');

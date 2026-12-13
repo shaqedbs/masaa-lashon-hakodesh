@@ -42,10 +42,18 @@ export type RashiHeroId =
 export type SagaCampaignId = 'saga-genizah' | 'saga-hoopoe';
 export type StoryPacingMode = 'multi_month' | 'teacher_unlocked';
 
+export interface StorySeasonSnapshot {
+  seasonNumber: number;
+  activeCampaigns: SagaCampaignId[];
+  studentCampaignIds: Record<string, SagaCampaignId>;
+  savedAt: string;
+}
+
 export interface StoryConfig {
   activeCampaigns: SagaCampaignId[];
   pacingMode: StoryPacingMode;
   seasonNumber: number;
+  previousSeasonSnapshot?: StorySeasonSnapshot;
 }
 
 export interface StudentStoryProgress {

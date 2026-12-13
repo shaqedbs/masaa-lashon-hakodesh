@@ -993,18 +993,53 @@ export function startNewStorySeason(
   db: AppDatabase,
   activeCampaigns: SagaCampaignId[]
 ): AppDatabase {
+  const nextCampaigns: SagaCampaignId[] = activeCampaigns.length
+    ? activeCampaigns
+    : ['saga-hoopoe'];
+  const studentCampaignIds: Record<string, SagaCampaignId> = {};
+  for (const s of db.students) {
+    studentCampaignIds[s.id] = s.storyProgress?.activeCampaignId || 'saga-genizah';
+  }
   return saveDatabase({
     ...db,
     storyConfig: {
       ...db.storyConfig,
-      activeCampaigns: activeCampaigns.length ? activeCampaigns : ['saga-hoopoe'],
+      activeCampaigns: nextCampaigns,
       seasonNumber: (db.storyConfig.seasonNumber || 1) + 1,
+      previousSeasonSnapshot: {
+        seasonNumber: db.storyConfig.seasonNumber || 1,
+        activeCampaigns: [...(db.storyConfig.activeCampaigns || ['saga-genizah'])],
+        studentCampaignIds,
+        savedAt: new Date().toISOString(),
+      },
     },
     students: db.students.map((s) => ({
       ...s,
       storyProgress: {
         ...s.storyProgress,
-        activeCampaignId: activeCampaigns[0] || 'saga-hoopoe',
+        activeCampaignId: nextCampaigns[0] || 'saga-hoopoe',
+      },
+    })),
+  });
+}
+
+export function undoLastStorySeason(db: AppDatabase): AppDatabase {
+  const snap = db.storyConfig.previousSeasonSnapshot;
+  if (!snap) return db;
+  return saveDatabase({
+    ...db,
+    storyConfig: {
+      ...db.storyConfig,
+      seasonNumber: snap.seasonNumber,
+      activeCampaigns: snap.activeCampaigns.length ? [...snap.activeCampaigns] : ['saga-genizah'],
+      previousSeasonSnapshot: undefined,
+    },
+    students: db.students.map((s) => ({
+      ...s,
+      storyProgress: {
+        ...s.storyProgress,
+        activeCampaignId:
+          snap.studentCampaignIds[s.id] || s.storyProgress?.activeCampaignId || 'saga-genizah',
       },
     })),
   });
