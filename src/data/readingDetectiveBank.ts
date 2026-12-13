@@ -135,7 +135,7 @@ export const READING_DETECTIVE_BANK: ReadingDetectiveItem[] = [
     sentencePlain: 'הלכתי לבית הכנסת ___ אבא ועם אחי.',
     meaningHe: 'יַחַד, בְּצַוְתָּא',
     meaningFr: 'avec',
-    tipHe: 'עִם בְּעַיִן + חִירִיק = יַחַד (avec). אִם בְּאָלֶף = תְּנַאי (si). עַם בְּפַתָּח = אוּמָּה (peuple).',
+    tipHe: 'עִם בְּעַיִן + חִירִיק = יַחַד. אִם בְּאָלֶף = תְּנַאי. עַם בְּפַתָּח = אֻמָּה.',
     tipFr: 'עִם = avec ; אִם = si ; עַם = peuple ; אֵם = mère.',
   },
   {
@@ -210,7 +210,7 @@ export const READING_DETECTIVE_BANK: ReadingDetectiveItem[] = [
     sentencePlain: 'אחרי ___ של לימוד טוב יצאנו להפסקה.',
     meaningHe: 'שִׁשִּׁים דַּקּוֹת שֶׁל זְמַן',
     meaningFr: 'une heure',
-    tipHe: 'שָׁעָה בְּעַיִן = זְמַן (une heure). שָׁחָה בְּחֵית = הִתְכּוֹפֵף אוֹ טָבַל בַּמַּיִם (שָׂחָה).',
+    tipHe: 'שָׁעָה בְּעַיִן = זְמַן. שָׁחָה בְּחֵית = הִתְכּוֹפְפָה.',
     tipFr: 'שָׁעָה (ע) = une heure ; שָׁחָה (ח) = se pencher.',
   },
   {
@@ -251,8 +251,8 @@ export const READING_DETECTIVE_BANK: ReadingDetectiveItem[] = [
     targetPlain: 'ערב',
     speechText: 'עֶרֶב',
     distractorsNikud: ['עָרֵב', 'עוֹרֵב', 'עֲרָב'],
-    sentenceNikud: 'בְּ___ פֶּסַח בּוֹדְקִים אֶת הֶחָמֵץ לְאוֹר הַנֵּר.',
-    sentencePlain: 'ב___ פסח בודקים את החמץ לאור הנר.',
+    sentenceNikud: 'בְּ___ שַׁבָּת מַדְלִיקִים נֵרוֹת וּמְקַבְּלִים אֶת הַשַּׁבָּת בְּשִׂמְחָה.',
+    sentencePlain: 'ב___ שבת מדליקים נרות ומקבלים את השבת בשמחה.',
     meaningHe: 'הַזְּמַן שֶׁלִּפְנֵי הַלַּיְלָה אוֹ הַיּוֹם שֶׁלִּפְנֵי הַחַג',
     meaningFr: 'la veille / le soir',
     tipHe: 'עֶ-רֶב (E-E) = הַזְּמַן שֶׁלִּפְנֵי הַלַּיְלָה. עָ-רֵב (A-É) = מָתוֹק וְנָעִים (כְּמוֹ "וְעָרֵב נָא ה׳").',

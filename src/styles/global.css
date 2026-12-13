@@ -316,6 +316,95 @@ dialog::backdrop {
   }
 }
 
+/* Compact 2-column grid for short words/syllables (stays 2x2 on mobile too) */
+.options-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@container (inline-size > 440px) {
+  .options-grid-2 {
+    gap: 0.85rem;
+  }
+}
+
+/* Side-by-side two-column matching game layout (stays 2 columns on mobile down to 320px) */
+.matching-pair-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 0.55rem;
+  align-items: start;
+}
+
+@container (inline-size > 520px) {
+  .matching-pair-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+}
+
+.matching-pair-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-inline-size: 0;
+}
+
+.matching-pair-col-header {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--teal-dark);
+  background: var(--teal-soft);
+  border-radius: 10px;
+  padding: 0.3rem 0.55rem;
+  text-align: center;
+}
+
+.matching-pair-btn {
+  width: 100%;
+  min-block-size: 48px;
+  min-inline-size: 0;
+  padding: 0.5rem 0.6rem;
+  font-size: clamp(0.86rem, 2.9vw, 1.08rem);
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* Adaptive layout for matching games with long sentences on narrow screens */
+.matching-long-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.matching-long-desktop {
+  display: none;
+}
+
+@container (inline-size > 540px) {
+  .matching-long-mobile {
+    display: none;
+  }
+  .matching-long-desktop {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    align-items: start;
+  }
+}
+
+.mobile-only-inline {
+  display: inline-flex;
+}
+
+@media (min-width: 780px) {
+  .mobile-only-inline {
+    display: none !important;
+  }
+}
+
 .pill-badge {
   display: inline-flex;
   align-items: center;

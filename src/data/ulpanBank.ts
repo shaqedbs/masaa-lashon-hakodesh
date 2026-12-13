@@ -87,7 +87,7 @@ export const ULPAN_ALEFBET: UlpanAlefBetItem[] = [
 // 2. תנועות וניקוד בסיסי (A / I / E / O / U)
 // ============================================================================
 export const ULPAN_NIKKUD_SYLLABLES: UlpanNikkudItem[] = [
-  { id: 'nk-01', vowelFamily: 'A', vowelNameHe: 'קָמָץ / פַּתָּח (צְלִיל אָ)', targetSyllable: 'בָּ', distractors: ['בִּ', 'בֹ', 'בּוּ'], exampleWordNikud: 'בַּיִת', exampleEmoji: '🏠', speechHe: 'בָּ — צְלִיל אָ, כְּמוֹ בַּיִת', speechFr: 'Le son A (Kamats / Pata’h) : BA, comme Bayit.', writtenFr: 'Voyelle A : בָּ (BA) comme בַּיִת' },
+  { id: 'nk-01', vowelFamily: 'A', vowelNameHe: 'קָמָץ / פַּתָּח (צְלִיל אָ)', targetSyllable: 'בָּ', distractors: ['בִּ', 'בּוֹ', 'בּוּ'], exampleWordNikud: 'בַּיִת', exampleEmoji: '🏠', speechHe: 'בָּ — צְלִיל אָ, כְּמוֹ בַּיִת', speechFr: 'Le son A (Kamats / Pata’h) : BA, comme Bayit.', writtenFr: 'Voyelle A : בָּ (BA) comme בַּיִת' },
   { id: 'nk-02', vowelFamily: 'A', vowelNameHe: 'קָמָץ / פַּתָּח (צְלִיל אָ)', targetSyllable: 'מָ', distractors: ['מִ', 'מֵ', 'מוֹ'], exampleWordNikud: 'מַיִם', exampleEmoji: '💧', speechHe: 'מָ — צְלִיל אָ, כְּמוֹ מַיִם', speechFr: 'Le son A : MA, comme Mayim.', writtenFr: 'Voyelle A : מָ (MA) comme מַיִם' },
   { id: 'nk-03', vowelFamily: 'A', vowelNameHe: 'קָמָץ / פַּתָּח (צְלִיל אָ)', targetSyllable: 'שָׁ', distractors: ['שִׁ', 'שֵׁ', 'שׁוּ'], exampleWordNikud: 'שָׁלוֹם', exampleEmoji: '🕊️', speechHe: 'שָׁ — צְלִיל אָ, כְּמוֹ שָׁלוֹם', speechFr: 'Le son A : CHA, comme Chalom.', writtenFr: 'Voyelle A : שָׁ (CHA) comme שָׁלוֹם' },
 
@@ -180,7 +180,7 @@ export const ULPAN_MEANING_BRIDGE: UlpanMeaningBridgeItem[] = [
     options: [
       { emoji: '🚌', labelHe: 'אוֹטוֹבּוּס' },
       { emoji: '🌲', labelHe: 'עֵץ' },
-      { emoji: '🪑', labelHe: 'שֻׁלְחָן (זָכָר!)' },
+      { emoji: '🪑', labelHe: 'שֻׁלְחָן' },
     ],
     correctIndex: 2,
     speechFr: 'Choulh’an veut dire la table — et en hébreu c’est masculin !',

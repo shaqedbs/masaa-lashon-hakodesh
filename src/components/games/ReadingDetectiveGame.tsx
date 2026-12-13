@@ -201,7 +201,7 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
         </div>
 
         {/* Options */}
-        <div className="options-grid">
+        <div className="options-grid-2">
           {options.map((opt) => {
             const isCorrect = opt === item.targetNikud;
             const isWrongPicked = wrongOpts.includes(opt);

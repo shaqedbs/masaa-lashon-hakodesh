@@ -439,7 +439,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
 
       {/* Tablet/Desktop Split Pane */}
       <div className="comprehension-split">
-        <article className="game-card" style={{ padding: '1.3rem' }}>
+        <article id="comprehension-story-article" className="game-card" style={{ padding: '1.3rem' }}>
           <div
             style={{
               display: 'flex',
@@ -755,9 +755,24 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                 }}
               >
                 {!solved ? (
-                  <p style={{ margin: 0, color: 'var(--teal-ink)', fontWeight: 700 }}>
-                    לחץ ישירות על אחד המשפטים הצבועים בתוך הסיפור מימין!
-                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', alignItems: 'flex-start' }}>
+                    <p style={{ margin: 0, color: 'var(--teal-ink)', fontWeight: 700 }}>
+                      לחץ ישירות על אחד המשפטים הצבועים בתוך הסיפור!
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-soft mobile-only-inline"
+                      style={{ fontSize: '0.86rem', padding: '0.35rem 0.75rem' }}
+                      onClick={() => {
+                        document.getElementById('comprehension-story-article')?.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'start',
+                        });
+                      }}
+                    >
+                      👆 עבור אל הסיפור
+                    </button>
+                  </div>
                 ) : (
                   <p style={{ margin: 0, fontWeight: 800, color: '#166534' }}>
                     {getSuccessMessage(student.gender, !hadError)}

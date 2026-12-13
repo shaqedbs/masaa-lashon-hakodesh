@@ -514,7 +514,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
             <FrenchSupportPill student={student} frKey={nkItem.id} writtenFr={nkItem.writtenFr} label="תרגום התנועה לצרפתית" compact />
           </div>
 
-          <div className="options-grid">
+          <div className="options-grid-2">
             {nkOptions.map((syl) => {
               const isRight = syl === nkItem.targetSyllable;
               const isWrongPicked = nkWrongIds.includes(syl);
@@ -876,108 +876,170 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
               </div>
 
               {/* GAME 1: MEMORY MATCH */}
-              {wsGameMode === 'memory' && (
-                <div>
-                  <p style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', color: 'var(--text-muted)' }}>
-                    לחץ על מילה מהדף (בימין) ואז על הפירוש והתמונה המתאימים לה (בשמאל): ({wsMemMatched.length}/{wsItems.length})
-                  </p>
-                  {wsMemFeedback && (
-                    <div className="anim-pop" style={{ marginBottom: '0.75rem', padding: '0.65rem 0.85rem', borderRadius: 12, background: '#FFFBEB', border: '1.5px solid #FDE68A', fontWeight: 700, color: '#92400E' }}>
-                      {wsMemFeedback}
-                    </div>
-                  )}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.85rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      {wsItems.map((it) => {
-                        const isMatched = wsMemMatched.includes(it.id);
-                        const isSelected = wsMemWordSel === it.id;
-                        return (
-                          <button
-                            key={it.id}
-                            type="button"
-                            disabled={isMatched}
-                            onClick={() => {
-                              setWsMemWordSel(it.id);
-                              setWsMemFeedback(null);
-                              void playItemAudio('', student.audioPrefs, it.wordNikud);
-                            }}
-                            className="btn-soft nikud-text"
-                            style={{
-                              justifyContent: 'space-between',
-                              background: isMatched ? '#DCFCE7' : isSelected ? '#FEF3C7' : '#FFFFFF',
-                              borderColor: isMatched ? '#16A34A' : isSelected ? '#F59E0B' : 'var(--border-strong)',
-                              color: '#0F172A',
-                              opacity: isMatched ? 0.78 : 1,
-                              fontSize: '1.15rem',
-                            }}
-                          >
-                            <span>{it.wordNikud}</span>
-                            <span>{isMatched ? '✅' : '🔊'}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+              {wsGameMode === 'memory' && (() => {
+                const hasLongMeanings = wsItems.some((it) => it.meaningHe.length > 45);
+                const selectedWordObj = wsItems.find((it) => it.id === wsMemWordSel) || null;
+                const handleMeaningPick = (it: (typeof wsItems)[number]) => {
+                  if (!wsMemWordSel) {
+                    setWsMemFeedback(
+                      hasLongMeanings
+                        ? 'קודם בחר מילה בעברית למעלה, ואז לחץ על הפירוש התואם!'
+                        : 'קודם בחר מילה בעברית מצד ימין, ואז לחץ על הפירוש התואם!'
+                    );
+                    return;
+                  }
+                  if (wsMemWordSel === it.id) {
+                    setWsMemMatched((prev) => [...prev, it.id]);
+                    setWsMemWordSel(null);
+                    setWsMemFeedback(null);
+                  } else {
+                    setWsMemWordSel(null);
+                    setWsMemFeedback(getEncouragingRetryMessage(1, student.gender, 'choice'));
+                  }
+                };
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      {wsShuffledMeanings.map((it) => {
-                        const isMatched = wsMemMatched.includes(it.id);
-                        return (
-                          <button
-                            key={`m-${it.id}`}
-                            type="button"
-                            disabled={isMatched}
-                            onClick={() => {
-                              if (!wsMemWordSel) {
-                                setWsMemFeedback('קודם בחר מילה בעברית מצד ימין, ואז לחץ על הפירוש התואם!');
-                                return;
-                              }
-                              if (wsMemWordSel === it.id) {
-                                setWsMemMatched((prev) => [...prev, it.id]);
-                                setWsMemWordSel(null);
-                                setWsMemFeedback(null);
-                              } else {
-                                setWsMemWordSel(null);
-                                setWsMemFeedback(getEncouragingRetryMessage(1, student.gender, 'choice'));
-                              }
-                            }}
-                            className="btn-soft"
-                            style={{
-                              justifyContent: 'flex-start',
-                              gap: '0.5rem',
-                              background: isMatched ? '#DCFCE7' : '#FFFFFF',
-                              borderColor: isMatched ? '#16A34A' : 'var(--border-subtle)',
-                              color: '#0F172A',
-                              textAlign: 'right',
-                            }}
-                          >
-                            <span style={{ fontSize: '1.3rem' }}>{it.emoji}</span>
-                            <span>{it.meaningHe}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {wsItems.length > 0 && wsMemMatched.length === wsItems.length && (
-                    <div className="anim-pop" style={{ marginTop: '1rem', textAlign: 'center' }}>
+                const renderWordButtons = (compactChip = false) =>
+                  wsItems.map((it) => {
+                    const isMatched = wsMemMatched.includes(it.id);
+                    const isSelected = wsMemWordSel === it.id;
+                    return (
                       <button
+                        key={it.id}
                         type="button"
-                        className="btn-gold"
-                        onClick={() =>
-                          onCompleteActivity({
-                            activityKind: 'meaning_bridge',
-                            accuracyPercent: 100,
-                            worksheetPackId: activeWs.id,
-                          })
-                        }
+                        disabled={isMatched}
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setWsMemWordSel(it.id);
+                          setWsMemFeedback(null);
+                          void playItemAudio('', student.audioPrefs, it.wordNikud);
+                        }}
+                        className={compactChip ? 'btn-soft nikud-text' : 'btn-soft nikud-text matching-pair-btn'}
+                        style={{
+                          justifyContent: 'space-between',
+                          background: isMatched ? '#DCFCE7' : isSelected ? '#FEF3C7' : '#FFFFFF',
+                          borderColor: isMatched ? '#16A34A' : isSelected ? '#F59E0B' : 'var(--border-strong)',
+                          color: '#0F172A',
+                          opacity: isMatched ? 0.72 : 1,
+                          ...(compactChip
+                            ? { padding: '0.45rem 0.75rem', fontSize: '1.05rem', minBlockSize: 44 }
+                            : { fontSize: 'clamp(0.98rem, 3.4vw, 1.15rem)' }),
+                        }}
                       >
-                        <Sparkles size={17} />
-                        כל הזוגות חוברו! קַבֵּל מטבעות 🪙
+                        <span>{it.wordNikud}</span>
+                        <span aria-hidden="true">{isMatched ? '✅' : isSelected ? '👈' : '🔊'}</span>
                       </button>
-                    </div>
-                  )}
-                </div>
-              )}
+                    );
+                  });
+
+                const renderMeaningButtons = () =>
+                  wsShuffledMeanings.map((it) => {
+                    const isMatched = wsMemMatched.includes(it.id);
+                    return (
+                      <button
+                        key={`m-${it.id}`}
+                        type="button"
+                        disabled={isMatched}
+                        onClick={() => handleMeaningPick(it)}
+                        className="btn-soft matching-pair-btn"
+                        style={{
+                          justifyContent: 'flex-start',
+                          gap: '0.4rem',
+                          background: isMatched ? '#DCFCE7' : '#FFFFFF',
+                          borderColor: isMatched ? '#16A34A' : 'var(--border-subtle)',
+                          color: '#0F172A',
+                          opacity: isMatched ? 0.72 : 1,
+                          textAlign: 'right',
+                        }}
+                      >
+                        <span style={{ fontSize: '1.15rem', flexShrink: 0 }} aria-hidden="true">{it.emoji}</span>
+                        <span>{it.meaningHe}</span>
+                      </button>
+                    );
+                  });
+
+                return (
+                  <div>
+                    <p style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                      {hasLongMeanings
+                        ? `התאם בין הזוגות — בחר מילה ואז את הפירוש המתאים לה: (${wsMemMatched.length}/${wsItems.length})`
+                        : `לחץ על מילה מהדף (בימין) ואז על הפירוש והתמונה המתאימים לה (בשמאל): (${wsMemMatched.length}/${wsItems.length})`}
+                    </p>
+                    {wsMemFeedback && (
+                      <div className="anim-pop" style={{ marginBottom: '0.75rem', padding: '0.65rem 0.85rem', borderRadius: 12, background: '#FFFBEB', border: '1.5px solid #FDE68A', fontWeight: 700, color: '#92400E' }}>
+                        {wsMemFeedback}
+                      </div>
+                    )}
+
+                    {hasLongMeanings ? (
+                      <>
+                        {/* Mobile compact active-item flow for long sentences */}
+                        <div className="matching-long-mobile">
+                          <div style={{ background: '#FFFBEB', border: '1.5px solid #FDE68A', borderRadius: 14, padding: '0.7rem' }}>
+                            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#92400E', marginBottom: '0.45rem' }}>
+                              1. בחר מילה מהדף:
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                              {renderWordButtons(true)}
+                            </div>
+                            {selectedWordObj && (
+                              <div className="nikud-text" style={{ marginTop: '0.55rem', fontSize: '0.95rem', fontWeight: 800, color: 'var(--teal-dark)' }}>
+                                מילה נבחרת: "{selectedWordObj.wordNikud}" — כעת בחר את הפירוש למטה 👇
+                              </div>
+                            )}
+                          </div>
+                          <div className="matching-pair-col">
+                            <div className="matching-pair-col-header">2. בחר את הפירוש המתאים</div>
+                            {renderMeaningButtons()}
+                          </div>
+                        </div>
+
+                        {/* Desktop 2-column view */}
+                        <div className="matching-long-desktop">
+                          <div className="matching-pair-col">
+                            <div className="matching-pair-col-header">מִלָּה מֵהַדַּף</div>
+                            {renderWordButtons(false)}
+                          </div>
+                          <div className="matching-pair-col">
+                            <div className="matching-pair-col-header">פֵּרוּשׁ וּתְמוּנָה</div>
+                            {renderMeaningButtons()}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      /* Always 2 compact side-by-side columns on both mobile & desktop */
+                      <div className="matching-pair-grid">
+                        <div className="matching-pair-col">
+                          <div className="matching-pair-col-header">מִלָּה (יָמִין)</div>
+                          {renderWordButtons(false)}
+                        </div>
+                        <div className="matching-pair-col">
+                          <div className="matching-pair-col-header">פֵּרוּשׁ (שְׂמֹאל)</div>
+                          {renderMeaningButtons()}
+                        </div>
+                      </div>
+                    )}
+
+                    {wsItems.length > 0 && wsMemMatched.length === wsItems.length && (
+                      <div className="anim-pop" style={{ marginTop: '1rem', textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn-gold"
+                          onClick={() =>
+                            onCompleteActivity({
+                              activityKind: 'meaning_bridge',
+                              accuracyPercent: 100,
+                              worksheetPackId: activeWs.id,
+                            })
+                          }
+                        >
+                          <Sparkles size={17} />
+                          כל הזוגות חוברו! קַבֵּל מטבעות 🪙
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* GAME 2: AUDIO QUIZ FROM WORKSHEET */}
               {wsGameMode === 'audio_quiz' && wsCurrentItem && (
@@ -1010,7 +1072,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                     )}
                   </div>
 
-                  <div className="options-grid">
+                  <div className="options-grid-2">
                     {wsAudioOptions.map((opt) => {
                       const right = opt.id === wsCurrentItem.id;
                       const isWrongPicked = wsWrongIds.includes(opt.id);
@@ -1096,7 +1158,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
 
                   <div style={{ background: '#FFFBEB', border: '2px solid #FDE68A', borderRadius: 16, padding: '1rem', marginBottom: '0.85rem' }}>
                     <div className="nikud-text" style={{ fontSize: '1.22rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.35rem' }}>
-                      הַשְׁלֵם אֶת הַמִּלָּה הַמַּתְאִימָה לְפי הַפֵּרוּשׁ ({wsCurrentItem.emoji} {wsCurrentItem.meaningHe}):
+                      הַשְׁלֵם אֶת הַמִּלָּה הַמַּתְאִימָה לְפִי הַפֵּרוּשׁ ({wsCurrentItem.emoji} {wsCurrentItem.meaningHe}):
                     </div>
                     <div className="nikud-text" style={{ fontSize: '1.1rem', color: '#78350F' }}>
                       {wsCurrentItem.sampleSentenceHe}
@@ -1106,7 +1168,7 @@ export const UlpanBonusHub: React.FC<UlpanBonusHubProps> = ({
                     </div>
                   </div>
 
-                  <div className="options-grid">
+                  <div className="options-grid-2">
                     {wsSimilarOptions.map((optWord) => {
                       const right = optWord === wsCurrentItem.wordNikud;
                       const isWrongPicked = wsWrongIds.includes(optWord);
