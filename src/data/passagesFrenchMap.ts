@@ -91,7 +91,7 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
   },
   'pas-hol-yom-kippur': {
     translationFr:
-      'Le 10 Tichri tombe Yom Kippour, le jour le plus saint de l’année. En ce jour, Hachem pardonne au peuple d’Israël comme Il lui pardonna le jour où Moché descendit du mont Sinaï avec les secondes Tables de la Loi. Les fautes commises envers son prochain ne sont pardonnées à Yom Kippour qu’après lui avoir demandé pardon et s’être réconcilié avec lui ! Le temps avant Yom Kippour est donc une excellente occasion de faire la paix avec ses amis. À Yom Kippour, les adultes observent les cinq privations, et les enfants se joignent aux belles prières et écoutent la grande sonnerie du Chofar à la fin de Néila.',
+      'Le 10 Tichri tombe Yom Kippour, le jour le plus saint de l’année. En ce jour, Hachem pardonne au peuple d’Israël comme Il lui pardonna le jour où Moché descendit du mont Sinaï avec les secondes Tables de la Loi. Les fautes commises envers son prochain ne sont pardonnées à Yom Kippour qu’après lui avoir demandé pardon et s’être réconcilié avec lui ! Le temps avant Yom Kippour est donc une excellente occasion de faire la paix avec ses amis. À Yom Kippour, les adultes observent les cinq privations, dont principalement le jeûne, et les enfants se joignent aux belles prières et écoutent la grande sonnerie du Chofar à la fin de Néila.',
     questionFr: {
       'yk-q1': 'Clique dans le texte sur la phrase qui enseigne ce qu’il faut absolument faire avant Yom Kippour si l’on a blessé un ami.',
       'yk-q2': 'Quelle prière clôture le jour de Yom Kippour ?',
@@ -138,7 +138,7 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
     translationFr:
       'Vendredi matin, nous sommes montés dans le bus pour une petite excursion à Jérusalem. La route était verte et belle, et nous avons vu de hautes montagnes de chaque côté. Nous sommes arrivés sur l’esplanade du Kotel HaMaaravi (Mur Occidental). Des gens du monde entier se tenaient là et priaient calmement devant les pierres antiques. Papa nous a dit : ici on entend toutes les prières du peuple d’Israël, dans le respect et la crainte du Ciel.',
     questionFr: {
-      'kotel-q1': 'Dans quelle phrase est-il écrit correctement en hébreu que la famille a pris le bus (« alinou al haotobous ») ?',
+      'kotel-q1': 'Dans quelle phrase du texte est-il écrit que la famille est montée dans le bus ?',
       'kotel-q2': 'Clique dans le texte sur la phrase qui décrit ce que faisaient les gens devant les pierres antiques.',
       'kotel-q3': 'Quelle est la différence entre « harim » (avec Hé) et « arim » (avec Ayin) ?',
     },
@@ -158,7 +158,7 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
     questionFr: {
       'root6-q1': 'Que trouve-t-on lorsqu’on « épluche » les lettres préfixes au début d’un mot ?',
       'root6-q2': 'Clique dans le texte sur la phrase qui mentionne où l’on voit la racine Ch.M.R dans la Torah.',
-      'root6-q3': 'À quelle famille de racine appartient le mot « machmia » (qui fait entendre) : Ch.M.R ou Ch.M.A ?',
+      'root6-q3': 'À quelle famille de racine appartient le mot « machmia » : Ch.M.R ou Ch.M.A ?',
     },
   },
 };

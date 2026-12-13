@@ -39,7 +39,7 @@ export const SENTENCE_BANK: SentenceArchitectItem[] = [
     level: 1,
     errorCategory: 'false_gender',
     promptHe: 'תָּאֵר אֶת הַשֻּׁלְחָן שֶׁלְּךָ בַּכִּתָּה:',
-    promptFr: 'La table de la classe est propre (שולחן = masculin en hébreu !)',
+    promptFr: 'La table de la classe est propre et bien rangée.',
     targetSentenceNikud: 'הַשֻּׁלְחָן בַּכִּתָּה נָקִי וּמְסֻדָּר',
     targetSentencePlain: 'השולחן בכיתה נקי ומסודר',
     speechText: 'הַשֻּׁלְחָן בַּכִּתָּה נָקִי וּמְסֻדָּר',
