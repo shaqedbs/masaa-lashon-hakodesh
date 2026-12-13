@@ -22,7 +22,7 @@ import { isReadyForGateChallenge } from '../services/adaptiveEngine';
 import { resolvePublicUrl } from '../services/speechEngine';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../utils/retryFeedback';
 import { HoopoeMascot } from './HoopoeMascot';
-import { ToraniAvatar } from './ToraniAvatar';
+import { StudentLandscapeBanner } from './ToraniAvatar';
 
 export type ActiveGameRoute =
   | { view: 'map' }
@@ -87,7 +87,6 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
   const currentMeta = STATION_META.find((s) => s.station === student.currentStation)!;
   const openMistakes = student.errorLog.filter((e) => !e.resolved);
   const gateReady = isReadyForGateChallenge(student);
-  const studyRoomCount = student.studyRoomItems?.length || 0;
 
   const myAssignments = assignments.filter((a) => {
     if (a.classId !== student.classId) return false;
@@ -233,83 +232,80 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
   const firstHero = RASHI_HEROES[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-      {/* 1. Compact Welcome Card + Single Primary Next-Step CTA */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+      {/* 1. Wide Landscape Banner with Avatar + Learning Companion */}
+      <StudentLandscapeBanner
+        avatar={student.avatar}
+        avatarSize={92}
+        action={
+          <button
+            type="button"
+            className="btn-soft"
+            style={{ background: 'rgba(255,255,255,0.95)', fontSize: '0.86rem' }}
+            onClick={() => onNavigate({ view: 'shop' })}
+          >
+            📚 החדר והחנות שלי
+          </button>
+        }
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.35rem' }}>
+          <span
+            className="pill-badge"
+            style={{ background: 'rgba(255, 255, 255, 0.92)', color: '#92400E', fontSize: '0.76rem' }}
+          >
+            <CalendarDays size={13} aria-hidden="true" />
+            {dayInfo.hebrewDateStr} • {dayInfo.parashaHe}
+          </span>
+          <span
+            className="pill-badge"
+            style={{ background: 'rgba(220, 252, 231, 0.95)', color: '#166534', fontSize: '0.76rem' }}
+          >
+            <ShieldCheck size={13} aria-hidden="true" />
+            רצף {student.streakDays} ימים <Flame size={13} aria-hidden="true" />
+          </span>
+        </div>
+        <h1
+          style={{
+            fontSize: 'clamp(1.28rem, 1.08rem + 0.8vw, 1.72rem)',
+            color: '#FFFFFF',
+            margin: 0,
+            textShadow: '0 2px 8px rgba(0, 0, 0, 0.45)',
+          }}
+          className="nikud-text"
+        >
+          שָׁלוֹם {student.name}! תחנה {student.currentStation}: {currentMeta.name}
+        </h1>
+        <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'rgba(255, 255, 255, 0.92)', textShadow: '0 1px 4px rgba(0,0,0,0.4)' }}>
+          כיתה {classroom?.grade}׳{classroom?.classNumber} • חומש {classroom?.chumash || 'שמות'}
+        </p>
+      </StudentLandscapeBanner>
+
+      {/* Single Clear Next-Step Action Card */}
       <section
         className="game-card"
         style={{
           background: 'linear-gradient(135deg, #FFFFFF 0%, #F0FDFA 100%)',
+          borderColor: '#99F6E4',
+          padding: '1rem 1.15rem',
           display: 'flex',
-          flexDirection: 'column',
-          gap: '0.95rem',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.85rem',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.9rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <ToraniAvatar avatar={student.avatar} size={86} showRoom />
-            <div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.3rem' }}>
-                <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.78rem' }}>
-                  <CalendarDays size={13} aria-hidden="true" />
-                  {dayInfo.hebrewDateStr} • {dayInfo.parashaHe}
-                </span>
-                <span className="pill-badge" style={{ background: '#DCFCE7', color: '#166534', fontSize: '0.78rem' }}>
-                  <ShieldCheck size={13} aria-hidden="true" />
-                  רצף {student.streakDays} ימים <Flame size={13} aria-hidden="true" />
-                </span>
-                <span className="pill-badge" style={{ background: '#EDE9FE', color: '#5B21B6', fontSize: '0.78rem' }}>
-                  📚 {studyRoomCount}/6 בספרייה
-                </span>
-              </div>
-              <h1 style={{ fontSize: 'clamp(1.25rem, 1.05rem + 0.8vw, 1.7rem)', color: 'var(--teal-dark)' }} className="nikud-text">
-                שָׁלוֹם {student.name}! תחנה {student.currentStation}: {currentMeta.name}
-              </h1>
-              <p style={{ margin: '0.15rem 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                כיתה {classroom?.grade}׳{classroom?.classNumber} • חומש {classroom?.chumash || 'שמות'}
-              </p>
-            </div>
-          </div>
-
-          <button type="button" className="btn-soft" onClick={() => onNavigate({ view: 'shop' })}>
-            📚 החדר והחנות שלי (🪙 {student.effortCoins})
-          </button>
+        <div style={{ minWidth: 210, flex: 1 }}>
+          <span className="pill-badge" style={{ background: '#CCFBF1', color: '#0F766E', fontSize: '0.76rem', marginBottom: '0.3rem' }}>
+            🎯 הצעד הבא שלך • {primaryAction.badge}
+          </span>
+          <h2 className="nikud-text" style={{ fontSize: '1.16rem', color: 'var(--teal-dark)', margin: '0.1rem 0' }}>
+            {primaryAction.title}
+          </h2>
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)' }}>{primaryAction.subtitle}</p>
         </div>
-
-        {/* Single Clear Next-Step Action Banner */}
-        <div
-          style={{
-            background: '#FFFFFF',
-            border: '2px solid #99F6E4',
-            borderRadius: 16,
-            padding: '0.9rem 1.05rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.8rem',
-          }}
-        >
-          <div style={{ minWidth: 210, flex: 1 }}>
-            <span className="pill-badge" style={{ background: '#CCFBF1', color: '#0F766E', fontSize: '0.76rem', marginBottom: '0.3rem' }}>
-              🎯 הצעד הבא שלך • {primaryAction.badge}
-            </span>
-            <h2 className="nikud-text" style={{ fontSize: '1.15rem', color: 'var(--teal-dark)', margin: '0.1rem 0' }}>
-              {primaryAction.title}
-            </h2>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)' }}>{primaryAction.subtitle}</p>
-          </div>
-          <button type="button" className="btn-primary" onClick={primaryAction.onClick}>
-            {primaryAction.cta}
-          </button>
-        </div>
+        <button type="button" className="btn-primary" onClick={primaryAction.onClick}>
+          {primaryAction.cta}
+        </button>
       </section>
 
       {/* Holiday card: always visible when a holiday is active (never hidden by a teacher assignment) */}

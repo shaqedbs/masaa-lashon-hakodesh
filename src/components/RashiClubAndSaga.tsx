@@ -450,9 +450,6 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
           <span className="pill-badge" style={{ background: '#EDE9FE', color: '#5B21B6' }}>
             🃏 קלפים: {ownedHeroes.length} / {RASHI_HEROES.length}
           </span>
-          <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
-            🪙 מטבעות: {student.effortCoins}
-          </span>
           <span className="pill-badge" style={{ background: '#DCFCE7', color: '#166534' }}>
             🗝️ רמזים שנאספו: {collectedClues.length}
           </span>
@@ -665,7 +662,7 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
             return (
               <div
                 key={hero.id}
-                className={`game-card ${owned ? 'rashi-card-foil' : ''}`}
+                className={`game-card rashi-hero-card rashi-aura-${hero.id}`}
                 style={{
                   padding: '0.9rem',
                   borderColor: hero.accentHex,

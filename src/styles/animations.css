@@ -138,9 +138,129 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.34) 48%, transparent 65%);
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.32) 48%, transparent 65%);
   background-size: 200% 100%;
   animation: rashiFoilSheen 6s ease-in-out infinite;
+}
+
+@keyframes auraPulseGlow {
+  0%, 100% {
+    box-shadow: 0 6px 18px var(--aura-color, rgba(13, 148, 136, 0.18));
+  }
+  50% {
+    box-shadow: 0 10px 28px var(--aura-color-strong, rgba(13, 148, 136, 0.36));
+  }
+}
+
+@keyframes auraSweepVertical {
+  0% { background-position: 0% -120%; }
+  55%, 100% { background-position: 0% 220%; }
+}
+
+@keyframes auraRadialTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.98); }
+  50% { opacity: 0.65; transform: scale(1.03); }
+}
+
+.rashi-hero-card {
+  position: relative;
+  overflow: hidden;
+}
+
+/* 1. דני הבלש — אלומת חיפוש טורקיז חדה */
+.rashi-aura-rashi-dani {
+  --aura-color: rgba(13, 148, 136, 0.22);
+  --aura-color-strong: rgba(20, 184, 166, 0.42);
+  animation: auraPulseGlow 4.5s ease-in-out infinite;
+}
+.rashi-aura-rashi-dani::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, rgba(45, 212, 191, 0.34) 48%, transparent 66%);
+  background-size: 220% 100%;
+  animation: rashiFoilSheen 5.2s ease-in-out infinite;
+}
+
+/* 2. יוסף הנגן — הילת זהב חמימה בקצב מנגינה */
+.rashi-aura-rashi-yosef {
+  --aura-color: rgba(217, 119, 6, 0.22);
+  --aura-color-strong: rgba(245, 158, 11, 0.44);
+  animation: auraPulseGlow 3.6s ease-in-out infinite;
+}
+.rashi-aura-rashi-yosef::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 22% 18%, rgba(251, 191, 36, 0.36) 0%, transparent 52%),
+    radial-gradient(circle at 82% 76%, rgba(245, 158, 11, 0.28) 0%, transparent 48%);
+  animation: auraRadialTwinkle 3.8s ease-in-out infinite;
+}
+
+/* 3. יהודה הסייר — משב אור ירוק-ברקת של טבע וגליל */
+.rashi-aura-rashi-yehuda {
+  --aura-color: rgba(22, 163, 74, 0.2);
+  --aura-color-strong: rgba(34, 197, 94, 0.4);
+  animation: auraPulseGlow 4.8s ease-in-out infinite;
+}
+.rashi-aura-rashi-yehuda::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, transparent 25%, rgba(74, 222, 128, 0.3) 48%, transparent 70%);
+  background-size: 220% 100%;
+  animation: rashiFoilSheen 6.2s ease-in-out infinite;
+}
+
+/* 4. שמואל הסופר — זוהר ספיר ותכלת של קלף ותורה */
+.rashi-aura-rashi-shmuel {
+  --aura-color: rgba(29, 78, 216, 0.2);
+  --aura-color-strong: rgba(59, 130, 246, 0.42);
+  animation: auraPulseGlow 5.2s ease-in-out infinite;
+}
+.rashi-aura-rashi-shmuel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 18%, rgba(96, 165, 250, 0.28) 48%, transparent 78%);
+  background-size: 100% 240%;
+  animation: auraSweepVertical 5.5s ease-in-out infinite;
+}
+
+/* 5. אריאל הממציא — ניצוץ סגול-חשמלי אנרגטי */
+.rashi-aura-rashi-ariel {
+  --aura-color: rgba(124, 58, 237, 0.22);
+  --aura-color-strong: rgba(167, 139, 250, 0.46);
+  animation: auraPulseGlow 3.2s ease-in-out infinite;
+}
+.rashi-aura-rashi-ariel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 78% 20%, rgba(196, 181, 253, 0.42) 0%, transparent 46%),
+    radial-gradient(circle at 20% 80%, rgba(56, 189, 248, 0.26) 0%, transparent 45%);
+  animation: auraRadialTwinkle 2.9s ease-in-out infinite;
+}
+
+/* 6. איתן שומר הגניזה — הילת פריזמה מלכותית של זהב וארגמן */
+.rashi-aura-rashi-eitan {
+  --aura-color: rgba(180, 83, 9, 0.24);
+  --aura-color-strong: rgba(217, 119, 6, 0.48);
+  animation: auraPulseGlow 4.2s ease-in-out infinite;
+}
+.rashi-aura-rashi-eitan::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 20%, rgba(251, 191, 36, 0.34) 44%, rgba(168, 85, 247, 0.24) 56%, transparent 76%);
+  background-size: 240% 100%;
+  animation: rashiFoilSheen 4.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -154,7 +274,19 @@
   .rashi-motion-pan-right,
   .rashi-float-slow,
   .rashi-float-delay,
-  .rashi-card-foil::after {
+  .rashi-card-foil::after,
+  .rashi-aura-rashi-dani,
+  .rashi-aura-rashi-dani::after,
+  .rashi-aura-rashi-yosef,
+  .rashi-aura-rashi-yosef::after,
+  .rashi-aura-rashi-yehuda,
+  .rashi-aura-rashi-yehuda::after,
+  .rashi-aura-rashi-shmuel,
+  .rashi-aura-rashi-shmuel::after,
+  .rashi-aura-rashi-ariel,
+  .rashi-aura-rashi-ariel::after,
+  .rashi-aura-rashi-eitan,
+  .rashi-aura-rashi-eitan::after {
     animation: none !important;
   }
 }

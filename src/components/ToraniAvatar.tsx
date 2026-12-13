@@ -6,10 +6,11 @@ interface ToraniAvatarProps {
   avatar: Partial<AvatarConfig>;
   size?: number;
   showRoom?: boolean;
+  hideCompanionBadge?: boolean;
   className?: string;
 }
 
-const ROOM_FRAME_STYLES: Record<
+export const ROOM_FRAME_STYLES: Record<
   RoomTheme,
   { border: string; shadow: string; badge: string; badgeColor: string; bgGrad: string; img: string }
 > = {
@@ -55,9 +56,9 @@ const ROOM_FRAME_STYLES: Record<
   },
 };
 
-const COMPANION_BADGES: Record<
+export const COMPANION_BADGES: Record<
   NonNullable<AvatarConfig['companion']>,
-  { emoji?: string; img?: string; label: string; bg: string; border: string }
+  { img: string; label: string; bg: string; border: string }
 > = {
   hoopoe: { img: '/images/companions/hoopoe.webp', label: 'דוכיפת חוקר', bg: '#FFFFFF', border: '#0D9488' },
   dove: { img: '/images/companions/dove.webp', label: 'יונת ירושלים', bg: '#F0F9FF', border: '#0284C7' },
@@ -66,20 +67,25 @@ const COMPANION_BADGES: Record<
   'hoopoe-scholar': { img: '/images/companions/hoopoe-scholar.webp', label: 'דוכיפת תלמיד חכם', bg: '#F5F3FF', border: '#7C3AED' },
 };
 
+export function getRoomFrameMeta(roomTheme?: RoomTheme) {
+  return ROOM_FRAME_STYLES[roomTheme || 'jerusalem-window'] || ROOM_FRAME_STYLES['jerusalem-window'];
+}
+
+export function getCompanionMeta(companion?: AvatarConfig['companion']) {
+  return COMPANION_BADGES[companion || 'hoopoe'] || COMPANION_BADGES.hoopoe;
+}
+
 export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
   avatar,
   size = 110,
   showRoom = false,
+  hideCompanionBadge = false,
   className = '',
 }) => {
   const baseId: BaseAvatarId = avatar.baseAvatarId || 'base-1';
-  const roomKey: RoomTheme = (avatar.roomTheme as RoomTheme) || 'jerusalem-window';
-  const room = ROOM_FRAME_STYLES[roomKey] || ROOM_FRAME_STYLES['jerusalem-window'];
-  const companionKey = avatar.companion || 'hoopoe';
-  const companion = COMPANION_BADGES[companionKey] || COMPANION_BADGES.hoopoe;
-
-  const framed = showRoom && size >= 110;
-  const radius = size <= 70 ? Math.round(size * 0.28) : 24;
+  const room = getRoomFrameMeta(avatar.roomTheme as RoomTheme);
+  const companion = getCompanionMeta(avatar.companion);
+  const radius = size <= 70 ? Math.round(size * 0.28) : 22;
 
   return (
     <div
@@ -93,114 +99,183 @@ export const ToraniAvatar: React.FC<ToraniAvatarProps> = ({
         borderRadius: radius,
         overflow: 'hidden',
         background: room.bgGrad,
-        border: showRoom ? `3px solid ${room.border}` : '2px solid rgba(255, 255, 255, 0.9)',
-        boxShadow: showRoom ? room.shadow : '0 4px 14px rgba(15, 23, 42, 0.1)',
+        border: showRoom ? `3px solid ${room.border}` : '3px solid rgba(255, 255, 255, 0.94)',
+        boxShadow: showRoom ? room.shadow : '0 6px 18px rgba(15, 23, 42, 0.22)',
         userSelect: 'none',
         flexShrink: 0,
       }}
       role="img"
       aria-label={`אווטאר התלמיד (${companion.label})`}
     >
-      {framed && (
-        <img
-          src={resolvePublicUrl(room.img)}
-          alt=""
-          draggable={false}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            display: 'block',
-            pointerEvents: 'none',
-          }}
-        />
-      )}
-      {/* Clean Nano Banana Illustrated Base Portrait — zero floating stickers */}
       <img
         src={resolvePublicUrl(`/images/avatars/${baseId}.webp`)}
         alt="דמות התלמיד"
-        style={
-          framed
-            ? {
-                position: 'absolute',
-                bottom: '6%',
-                left: '19%',
-                width: '62%',
-                height: '62%',
-                objectFit: 'cover',
-                borderRadius: 16,
-                border: '3px solid #fff',
-                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.3)',
-                display: 'block',
-                pointerEvents: 'none',
-              }
-            : {
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                display: 'block',
-                pointerEvents: 'none',
-              }
-        }
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          display: 'block',
+          pointerEvents: 'none',
+        }}
       />
 
-      {/* Learning Companion Corner Emblem (never overlaps face or neck) */}
-      {size >= 72 && (
+      {!hideCompanionBadge && size >= 72 && (
         <span
           title={companion.label}
           style={{
             position: 'absolute',
             bottom: 6,
             left: 6,
-            width: size >= 130 ? 34 : 26,
-            height: size >= 130 ? 34 : 26,
+            width: size >= 120 ? 34 : 26,
+            height: size >= 120 ? 34 : 26,
             borderRadius: '50%',
             background: companion.bg,
             border: `2px solid ${companion.border}`,
-            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.18)',
+            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.22)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: size >= 130 ? '1.1rem' : '0.86rem',
             pointerEvents: 'none',
           }}
         >
-          {companion.img ? (
-            <img
-              src={resolvePublicUrl(companion.img)}
-              alt=""
-              draggable={false}
-              style={{ width: '88%', height: '88%', objectFit: 'contain', display: 'block' }}
-            />
-          ) : (
-            companion.emoji
-          )}
+          <img
+            src={resolvePublicUrl(companion.img)}
+            alt=""
+            draggable={false}
+            style={{ width: '88%', height: '88%', objectFit: 'contain', display: 'block' }}
+          />
         </span>
       )}
+    </div>
+  );
+};
 
-      {/* Room / Landscape Frame Pill */}
-      {showRoom && size >= 110 && (
-        <span
-          style={{
-            position: 'absolute',
-            bottom: 6,
-            right: 6,
-            background: 'rgba(255, 255, 255, 0.92)',
-            color: room.badgeColor,
-            fontSize: '0.67rem',
-            fontWeight: 800,
-            padding: '2px 7px',
-            borderRadius: 999,
-            border: `1px solid ${room.border}`,
-          }}
-        >
-          {room.badge}
-        </span>
-      )}
+interface StudentLandscapeBannerProps {
+  avatar: Partial<AvatarConfig>;
+  avatarSize?: number;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}
+
+/**
+ * באנר נוף רחב ומרשים בראש כרטיס התלמיד (במפת המסע ובחנות)
+ * עם הצללה עדינה לקריאות מושלמת, האווטאר ושותף הלמידה.
+ */
+export const StudentLandscapeBanner: React.FC<StudentLandscapeBannerProps> = ({
+  avatar,
+  avatarSize = 96,
+  children,
+  action,
+}) => {
+  const room = getRoomFrameMeta(avatar.roomTheme as RoomTheme);
+  const companion = getCompanionMeta(avatar.companion);
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        borderRadius: 20,
+        overflow: 'hidden',
+        border: `2px solid ${room.border}`,
+        boxShadow: room.shadow,
+        background: room.bgGrad,
+      }}
+    >
+      {/* Full-width landscape backdrop */}
+      <img
+        src={resolvePublicUrl(room.img)}
+        alt={`נוף ${room.badge}`}
+        draggable={false}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          objectPosition: 'center',
+          display: 'block',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Soft readable scrim gradient */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'linear-gradient(100deg, rgba(15, 23, 42, 0.56) 0%, rgba(15, 23, 42, 0.68) 55%, rgba(15, 23, 42, 0.78) 100%)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Foreground content */}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          padding: '1.15rem 1.25rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', flex: 1, minWidth: 220 }}>
+          {/* Avatar + Learning Companion side-by-side */}
+          <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'flex-end', flexShrink: 0 }}>
+            <ToraniAvatar avatar={avatar} size={avatarSize} hideCompanionBadge />
+            <div
+              title={`שותף הלמידה שלך: ${companion.label}`}
+              style={{
+                width: Math.round(avatarSize * 0.52),
+                height: Math.round(avatarSize * 0.52),
+                borderRadius: '50%',
+                background: '#FFFFFF',
+                border: `2.5px solid ${companion.border}`,
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                marginRight: -16,
+                marginBottom: -4,
+                zIndex: 2,
+                padding: 3,
+              }}
+            >
+              <img
+                src={resolvePublicUrl(companion.img)}
+                alt={companion.label}
+                draggable={false}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+              />
+            </div>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 200, color: '#FFFFFF' }}>{children}</div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.5rem' }}>
+          <span
+            className="pill-badge"
+            style={{
+              background: 'rgba(255, 255, 255, 0.92)',
+              color: room.badgeColor,
+              border: `1px solid ${room.border}`,
+              fontSize: '0.74rem',
+              fontWeight: 800,
+            }}
+          >
+            {room.badge}
+          </span>
+          {action}
+        </div>
+      </div>
     </div>
   );
 };

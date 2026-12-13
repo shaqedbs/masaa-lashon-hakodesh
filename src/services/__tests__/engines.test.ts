@@ -385,7 +385,7 @@ describe('Year-Long Passages, Level-Adapted Tasks, Retry Feedback, and Option A 
     expect(stripNikud(getSuccessMessage('female', true))).toContain('צדקת');
   });
 
-  it('implements clean Option A shop items with 6 Study Room treasures, 5 frames, 5 companions, and zero sticker slots', () => {
+  it('implements clean Option A shop items with 18 Study Room treasures (3 shelves × 6), 5 frames, 5 companions, and zero sticker slots', () => {
     const stickerSlots = SHOP_ITEMS.filter(
       (i) => i.slot === 'hat' || i.slot === 'sunglasses' || i.slot === 'scarf'
     );
@@ -394,7 +394,10 @@ describe('Year-Long Passages, Level-Adapted Tasks, Retry Feedback, and Option A 
     expect(SHOP_ITEMS.filter((i) => i.slot === 'room').length).toBe(5);
     expect(SHOP_ITEMS.filter((i) => i.slot === 'companion').length).toBe(5);
     const studyItems = SHOP_ITEMS.filter((i) => i.slot === 'studyRoom');
-    expect(studyItems.length).toBe(6);
+    expect(studyItems.length).toBe(18);
+    expect(studyItems.filter((i) => i.shelfTier === 1).length).toBe(6);
+    expect(studyItems.filter((i) => i.shelfTier === 2).length).toBe(6);
+    expect(studyItems.filter((i) => i.shelfTier === 3).length).toBe(6);
     for (const sItem of studyItems) {
       expect(sItem.learningFactHe && sItem.learningFactHe.length > 10).toBe(true);
     }

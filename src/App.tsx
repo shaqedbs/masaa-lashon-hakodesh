@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   BookOpenCheck,
-  CheckCircle2,
   Compass,
   LogOut,
   ShoppingBag,
@@ -28,8 +27,8 @@ import type {
   WearableScarfId,
   WearableSunglassesId,
 } from './types/models';
-import type { ShopItem } from './data/shopCatalog';
 import {
+  addClassPointAward,
   completeStoryEpisode,
   loadDatabase,
   loadLastActiveStudentId,
@@ -40,6 +39,7 @@ import {
   unlockRashiHero,
   updateStudent,
 } from './services/dataStore';
+import { getShelfItemsByTier, SHELF_TIER_META, type ShopItem } from './data/shopCatalog';
 import { playFrenchAudio, setLiveAudioSpeed, stopSpeech } from './services/speechEngine';
 import { AUDIO_SPEED_EVENT } from './utils/audioSpeed';
 import { AuthScreen } from './components/AuthScreen';
@@ -612,7 +612,8 @@ export function App() {
   };
 
   const handleBuyItem = (item: ShopItem) => {
-    const next = updateStudent(db, activeStudent.id, (s) => {
+    let completedShelfTier: (1 | 2 | 3) | null = null;
+    let next = updateStudent(db, activeStudent.id, (s) => {
       if (s.effortCoins < item.cost) return s;
       if (item.slot === 'powerup') {
         const nextPwr = { ...s.powerUps };
@@ -621,11 +622,21 @@ export function App() {
         return { ...s, effortCoins: s.effortCoins - item.cost, powerUps: nextPwr };
       }
       if (item.slot === 'studyRoom') {
-        const nextRoomItems = s.studyRoomItems || [];
+        const prevRoomItems = s.studyRoomItems || [];
+        const updatedRoomItems = prevRoomItems.includes(item.value)
+          ? prevRoomItems
+          : [...prevRoomItems, item.value];
+        const tier = item.shelfTier || 1;
+        const tierItems = getShelfItemsByTier(tier);
+        const wasComplete = tierItems.every((ti) => prevRoomItems.includes(ti.value));
+        const isNowComplete = tierItems.every((ti) => updatedRoomItems.includes(ti.value));
+        if (!wasComplete && isNowComplete) {
+          completedShelfTier = tier;
+        }
         return {
           ...s,
           effortCoins: s.effortCoins - item.cost,
-          studyRoomItems: nextRoomItems.includes(item.value) ? nextRoomItems : [...nextRoomItems, item.value],
+          studyRoomItems: updatedRoomItems,
           ownedItemIds: s.ownedItemIds.includes(item.id) ? s.ownedItemIds : [...s.ownedItemIds, item.id],
         };
       }
@@ -650,6 +661,31 @@ export function App() {
         avatar: av,
       };
     });
+
+    const finishedTier = completedShelfTier as (1 | 2 | 3) | null;
+    if (finishedTier !== null) {
+      const tierMeta = SHELF_TIER_META[finishedTier];
+      const reasonTag = `מדף ${finishedTier}`;
+      const alreadyRecommended = (next.classPointAwards || []).some(
+        (a) => a.studentId === activeStudent.id && a.reason.includes(reasonTag)
+      );
+      if (!alreadyRecommended) {
+        next = addClassPointAward(next, {
+          studentId: activeStudent.id,
+          classId: activeStudent.classId,
+          points: tierMeta.bonusClassPoints,
+          reason: `המלצת מערכת: השלמת כל 6 האוצרות ב${reasonTag} בספריית הגיבור (${tierMeta.badge})`,
+          awardedByTeacherId: 'system-shelf',
+          awardedByName: 'ספריית הגיבור (המלצה אוטומטית)',
+          awardedByRole: 'teacher',
+        });
+      }
+      setRewardToast({
+        coins: 0,
+        text: `🏆 כל הכבוד! השלמת את ${reasonTag} (${tierMeta.badge}) ונשלחה למחנך המלצה ל-${tierMeta.bonusClassPoints} נקודות כיתה!`,
+      });
+    }
+
     handleUpdateDb(next);
   };
 
@@ -704,14 +740,6 @@ export function App() {
             <HoopoeMascot size={36} animate={false} />
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <strong style={{ fontSize: '1.02rem', color: 'var(--teal-dark)' }}>מסע בארץ לשון הקודש</strong>
-              <span
-                className="pill-badge hide-mobile"
-                style={{ background: '#DCFCE7', color: '#166534', fontSize: '0.7rem' }}
-                title="כל התקדמות נשמרת אוטומטית על המכשיר"
-              >
-                <CheckCircle2 size={12} aria-hidden="true" />
-                נשמר אוטומטית
-              </span>
               {previewHolidayOverride && (
                 <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
                   תצוגה מקדימה לחג
@@ -720,10 +748,33 @@ export function App() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             <AudioControls prefs={activeStudent.audioPrefs} onChange={handleAudioPrefsChange} compact popoverMode />
-            <span className="pill-badge" style={{ background: '#FFFBEB', color: '#B45309', border: '1px solid #FCD34D' }}>
-              🪙 {activeStudent.effortCoins}
+            <span
+              className="pill-badge"
+              style={{
+                background: '#FFFBEB',
+                color: '#92400E',
+                border: '1.5px solid #FCD34D',
+                fontSize: '0.82rem',
+              }}
+              title="מטבעות לקנייה בחנות — יורדים כשקונים אוצרות, קלפים וצ׳ופרים"
+            >
+              🪙 <strong>{activeStudent.effortCoins}</strong>
+              <span className="hide-mobile" style={{ fontWeight: 600, fontSize: '0.74rem' }}>מטבעות</span>
+            </span>
+            <span
+              className="pill-badge"
+              style={{
+                background: '#EEF2FF',
+                color: '#3730A3',
+                border: '1.5px solid #A5B4FC',
+                fontSize: '0.82rem',
+              }}
+              title="נקודות מאמץ מצטברות — לא יורדות לעולם! פותחות פרקים ותכנים חדשים"
+            >
+              ⭐ <strong>{activeStudent.totalEffortPoints}</strong>
+              <span className="hide-mobile" style={{ fontWeight: 600, fontSize: '0.74rem' }}>מאמץ</span>
             </span>
             <button type="button" className="btn-soft" onClick={requestStudentExit} style={{ padding: '0.35rem 0.75rem', fontSize: '0.84rem' }}>
               <LogOut size={15} aria-hidden="true" />
