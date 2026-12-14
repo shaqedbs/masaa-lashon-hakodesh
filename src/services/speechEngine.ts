@@ -1,5 +1,10 @@
 import type { AudioPrefs } from '../types/models';
-import { cleanHebrewForTTS, splitSentences, stripNikud } from '../utils/hebrewText';
+import { splitSentences, stripNikud } from '../utils/hebrewText';
+import {
+  applyItemSpeechOverride,
+  normalizeFrenchForTTS,
+  normalizeHebrewForTTS,
+} from '../data/pronunciationOverrides';
 import { AUDIO_SPEED_EVENT, normalizeSpeed } from '../utils/audioSpeed';
 
 export interface AudioManifest {
@@ -165,7 +170,10 @@ function playBrowserFallbackTTS(text: string, prefs: AudioPrefs, lang: 'he-IL' |
       return;
     }
     // Strip Hebrew nikud before browser speechSynthesis to prevent robotic stuttering mid-word
-    const clean = lang === 'he-IL' ? stripNikud(cleanHebrewForTTS(text)) : text.trim();
+    const clean =
+      lang === 'he-IL'
+        ? stripNikud(normalizeHebrewForTTS(text))
+        : normalizeFrenchForTTS(text);
     if (!clean) {
       resolve();
       return;
@@ -246,7 +254,7 @@ export async function playItemAudio(
   }
 
   if (fallbackText) {
-    await playBrowserFallbackTTS(fallbackText, prefs, 'he-IL');
+    await playBrowserFallbackTTS(applyItemSpeechOverride(itemId, fallbackText), prefs, 'he-IL');
   }
 }
 

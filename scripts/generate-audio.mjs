@@ -1,5 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { CHUMASH_VOCAB } from '../src/data/chumashVocab.ts';
 import { VOCAB_BANK } from '../src/data/vocabBank.ts';
 import { READING_DETECTIVE_BANK } from '../src/data/readingDetectiveBank.ts';
@@ -12,48 +16,68 @@ import {
   ULPAN_NIKKUD_SYLLABLES,
   ULPAN_SURVIVAL_SPOKEN,
 } from '../src/data/ulpanBank.ts';
-import { splitSentences, splitIntoTTSChunks, cleanHebrewForTTS } from '../src/utils/hebrewText.ts';
-import crypto from 'node:crypto';
-import { applyItemSpeechOverride } from '../src/data/pronunciationOverrides.ts';
+import { splitSentences, splitIntoTTSChunks } from '../src/utils/hebrewText.ts';
+import {
+  applyItemSpeechOverride,
+  normalizeFrenchForTTS,
+  normalizeHebrewForTTS,
+} from '../src/data/pronunciationOverrides.ts';
+
+const execFileAsync = promisify(execFile);
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 const ITEMS_DIR = path.join(PUBLIC_DIR, 'audio', 'items');
 const PASSAGES_DIR = path.join(PUBLIC_DIR, 'audio', 'passages');
 const FR_DIR = path.join(PUBLIC_DIR, 'audio', 'fr');
 const MANIFEST_PATH = path.join(PUBLIC_DIR, 'audio', 'manifest.json');
-// Hash store: remembers which text each MP3 was generated from, so that after editing
-// src/data/pronunciationOverrides.ts only the affected files are re-synthesized.
-// Run `npm run audio:generate -- --seed-hashes` once to baseline existing files.
+// Hash store: remembers provider + voice + normalized text for each MP3, so only changed items re-synthesize.
 const HASHES_PATH = path.resolve(process.cwd(), 'scripts', 'tts-hashes.json');
 const SEED_HASHES = process.argv.includes('--seed-hashes');
 const DRY_RUN = process.argv.includes('--dry-run');
 const hashes = fs.existsSync(HASHES_PATH) ? JSON.parse(fs.readFileSync(HASHES_PATH, 'utf8')) : {};
 
-// TTS Provider selection: Azure Neural TTS > Google Cloud TTS > translate_tts fallback
+// TTS Provider selection: Azure Neural TTS > Google Cloud TTS > edge-tts (default free Neural) > translate
 const AZURE_KEY = process.env.AZURE_SPEECH_KEY?.trim() || '';
 const AZURE_REGION = process.env.AZURE_SPEECH_REGION?.trim() || '';
 const AZURE_HE_VOICE = process.env.AZURE_HE_VOICE?.trim() || 'he-IL-HilaNeural';
+const AZURE_HE_MALE_VOICE = process.env.AZURE_HE_MALE_VOICE?.trim() || 'he-IL-AvriNeural';
 const AZURE_FR_VOICE = process.env.AZURE_FR_VOICE?.trim() || 'fr-FR-DeniseNeural';
 
 const GOOGLE_TTS_KEY = process.env.GOOGLE_TTS_API_KEY?.trim() || '';
 const GOOGLE_HE_VOICE = process.env.GOOGLE_HE_VOICE?.trim() || 'he-IL-Wavenet-A';
 const GOOGLE_FR_VOICE = process.env.GOOGLE_FR_VOICE?.trim() || 'fr-FR-Neural2-A';
 
-const TTS_PROVIDER =
-  AZURE_KEY && AZURE_REGION ? 'azure' : GOOGLE_TTS_KEY ? 'google' : 'translate';
+const EDGE_HE_VOICE = process.env.EDGE_HE_VOICE?.trim() || 'he-IL-HilaNeural';
+const EDGE_HE_MALE_VOICE = process.env.EDGE_HE_MALE_VOICE?.trim() || 'he-IL-AvriNeural';
+const EDGE_FR_VOICE = process.env.EDGE_FR_VOICE?.trim() || 'fr-FR-DeniseNeural';
+const EDGE_PYTHON = process.env.EDGE_TTS_PYTHON?.trim() || 'python3';
 
-function getProviderVoiceTag(lang) {
+const TTS_PROVIDER =
+  process.env.TTS_PROVIDER?.trim() ||
+  (AZURE_KEY && AZURE_REGION ? 'azure' : GOOGLE_TTS_KEY ? 'google' : 'edge');
+
+function resolveVoice(lang, voiceGender = 'female') {
+  if (TTS_PROVIDER === 'edge') {
+    if (lang === 'fr') return EDGE_FR_VOICE;
+    return voiceGender === 'male' ? EDGE_HE_MALE_VOICE : EDGE_HE_VOICE;
+  }
   if (TTS_PROVIDER === 'azure') {
-    return `azure:${lang === 'fr' ? AZURE_FR_VOICE : AZURE_HE_VOICE}`;
+    if (lang === 'fr') return AZURE_FR_VOICE;
+    return voiceGender === 'male' ? AZURE_HE_MALE_VOICE : AZURE_HE_VOICE;
   }
   if (TTS_PROVIDER === 'google') {
-    return `google:${lang === 'fr' ? GOOGLE_FR_VOICE : GOOGLE_HE_VOICE}`;
+    return lang === 'fr' ? GOOGLE_FR_VOICE : GOOGLE_HE_VOICE;
   }
-  return '';
+  return 'translate';
 }
 
-const hashOf = (lang, text) => {
-  const tag = getProviderVoiceTag(lang);
+function getProviderVoiceTag(lang, voiceGender = 'female') {
+  if (TTS_PROVIDER === 'translate') return '';
+  return `${TTS_PROVIDER}:${resolveVoice(lang, voiceGender)}`;
+}
+
+const hashOf = (lang, text, voiceGender = 'female') => {
+  const tag = getProviderVoiceTag(lang, voiceGender);
   const payload = tag ? `${tag}|${lang}|${text}` : `${lang}|${text}`;
   return crypto.createHash('sha1').update(payload).digest('hex');
 };
@@ -99,8 +123,40 @@ function splitFrenchChunks(text, maxLen = 170) {
   return chunks;
 }
 
-async function fetchAzureNeuralTTS(text, lang = 'he', attempt = 1) {
-  const voice = lang === 'fr' ? AZURE_FR_VOICE : AZURE_HE_VOICE;
+async function fetchEdgeNeuralTTS(text, lang = 'he', voiceGender = 'female', attempt = 1) {
+  const voice = resolveVoice(lang, voiceGender);
+  const tmpFile = path.join(
+    os.tmpdir(),
+    `edge-tts-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.mp3`
+  );
+  try {
+    await execFileAsync(
+      EDGE_PYTHON,
+      ['-m', 'edge_tts', '--voice', voice, '--text', text, '--write-media', tmpFile],
+      { timeout: 35_000, maxBuffer: 1024 * 1024 }
+    );
+    const buf = fs.readFileSync(tmpFile);
+    if (buf.length < 1024) {
+      throw new Error(`edge-tts too small (${buf.length} bytes) for "${text.slice(0, 30)}"`);
+    }
+    return buf;
+  } catch (err) {
+    if (attempt < 4) {
+      await new Promise((r) => setTimeout(r, 800 * attempt));
+      return fetchEdgeNeuralTTS(text, lang, voiceGender, attempt + 1);
+    }
+    throw err;
+  } finally {
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch {
+      // ignore temp cleanup errors
+    }
+  }
+}
+
+async function fetchAzureNeuralTTS(text, lang = 'he', voiceGender = 'female', attempt = 1) {
+  const voice = resolveVoice(lang, voiceGender);
   const xmlLang = lang === 'fr' ? 'fr-FR' : 'he-IL';
   const ssml = `<speak version="1.0" xml:lang="${xmlLang}"><voice name="${voice}">${escapeXml(text)}</voice></speak>`;
   const url = `https://${AZURE_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`;
@@ -119,14 +175,14 @@ async function fetchAzureNeuralTTS(text, lang = 'he', attempt = 1) {
       throw new Error(`Azure TTS HTTP ${res.status} (${lang}) for "${text.slice(0, 30)}"`);
     }
     const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length < 400) {
+    if (buf.length < 1024) {
       throw new Error(`Azure TTS too small (${buf.length} bytes)`);
     }
     return buf;
   } catch (err) {
     if (attempt < 4) {
       await new Promise((r) => setTimeout(r, 500 * attempt));
-      return fetchAzureNeuralTTS(text, lang, attempt + 1);
+      return fetchAzureNeuralTTS(text, lang, voiceGender, attempt + 1);
     }
     throw err;
   }
@@ -190,10 +246,10 @@ async function fetchGoogleTTSChunk(text, lang = 'he', attempt = 1) {
   }
 }
 
-async function synthesizeToFile(text, outPath, lang = 'he') {
+async function synthesizeToFile(text, outPath, lang = 'he', voiceGender = 'female') {
   const hashKey = path.relative(PUBLIC_DIR, outPath);
-  const h = hashOf(lang, text);
-  const exists = fs.existsSync(outPath) && fs.statSync(outPath).size > 800;
+  const h = hashOf(lang, text, voiceGender);
+  const exists = fs.existsSync(outPath) && fs.statSync(outPath).size > 1024;
   if (exists && (SEED_HASHES || (TTS_PROVIDER === 'translate' && hashes[hashKey] === undefined))) {
     hashes[hashKey] = h;
     return 'cached';
@@ -206,8 +262,10 @@ async function synthesizeToFile(text, outPath, lang = 'he') {
   }
 
   let finalBuf;
-  if (TTS_PROVIDER === 'azure') {
-    finalBuf = await fetchAzureNeuralTTS(text, lang);
+  if (TTS_PROVIDER === 'edge') {
+    finalBuf = await fetchEdgeNeuralTTS(text, lang, voiceGender);
+  } else if (TTS_PROVIDER === 'azure') {
+    finalBuf = await fetchAzureNeuralTTS(text, lang, voiceGender);
   } else if (TTS_PROVIDER === 'google') {
     finalBuf = await fetchGoogleCloudTTS(text, lang);
   } else {
@@ -224,8 +282,153 @@ async function synthesizeToFile(text, outPath, lang = 'he') {
   return 'generated';
 }
 
+async function runEdgeBatch(pendingTasks, concurrency = 4) {
+  const pyCode = `
+import asyncio, json, os, sys, tempfile
+import edge_tts
+
+async def synth_one(sem, task):
+    text = task["text"]
+    voice = task["voice"]
+    out_path = task["outPath"]
+    tid = task["id"]
+    hash_key = task["hashKey"]
+    h = task["hash"]
+    for attempt in range(1, 5):
+        tmp_path = None
+        try:
+            async with sem:
+                fd, tmp_path = tempfile.mkstemp(prefix=".edge_tts_", suffix=".mp3", dir=os.path.dirname(out_path))
+                os.close(fd)
+                comm = edge_tts.Communicate(text, voice)
+                await comm.save(tmp_path)
+            size = os.path.getsize(tmp_path)
+            if size < 1024:
+                raise RuntimeError(f"edge-tts too small ({size} bytes)")
+            os.replace(tmp_path, out_path)
+            tmp_path = None
+            return {"ok": True, "id": tid, "hashKey": hash_key, "hash": h}
+        except Exception as e:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+            if attempt < 4:
+                await asyncio.sleep(0.8 * attempt)
+            else:
+                return {"ok": False, "id": tid, "error": str(e)}
+
+async def main():
+    payload = json.loads(sys.stdin.read())
+    tasks = payload["tasks"]
+    conc = payload.get("concurrency", 4)
+    sem = asyncio.Semaphore(conc)
+    coros = [synth_one(sem, t) for t in tasks]
+    for fut in asyncio.as_completed(coros):
+        res = await fut
+        print(json.dumps(res, ensure_ascii=False), flush=True)
+
+asyncio.run(main())
+`;
+
+  const { spawn } = await import('node:child_process');
+  return new Promise((resolve, reject) => {
+    const child = spawn(EDGE_PYTHON, ['-c', pyCode], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    let generated = 0;
+    let failed = 0;
+    let completed = 0;
+    const errors = [];
+    let stdoutBuf = '';
+    let stderrBuf = '';
+
+    child.stdout.on('data', (chunk) => {
+      stdoutBuf += chunk.toString('utf8');
+      let nl;
+      while ((nl = stdoutBuf.indexOf('\n')) !== -1) {
+        const line = stdoutBuf.slice(0, nl).trim();
+        stdoutBuf = stdoutBuf.slice(nl + 1);
+        if (!line) continue;
+        try {
+          const msg = JSON.parse(line);
+          if (msg.ok) {
+            generated++;
+            hashes[msg.hashKey] = msg.hash;
+          } else {
+            failed++;
+            errors.push({ id: msg.id, error: msg.error });
+          }
+          completed++;
+          if (completed % 50 === 0) {
+            fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
+            console.log(
+              `[audio:generate] edge batch ${completed}/${pendingTasks.length} (generated=${generated}, failed=${failed})`
+            );
+          }
+        } catch {
+          // ignore non-json stdout
+        }
+      }
+    });
+
+    child.stderr.on('data', (chunk) => {
+      stderrBuf += chunk.toString('utf8');
+    });
+
+    child.on('error', reject);
+    child.on('close', (code) => {
+      fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
+      if (code !== 0 && generated === 0) {
+        reject(new Error(`edge-tts batch exited with code ${code}: ${stderrBuf.slice(0, 400)}`));
+        return;
+      }
+      resolve({ generated, failed, errors });
+    });
+
+    child.stdin.write(JSON.stringify({ tasks: pendingTasks, concurrency }));
+    child.stdin.end();
+  });
+}
+
 async function runPool(tasks, concurrency = 4) {
+  if (TTS_PROVIDER === 'edge' && !DRY_RUN && !SEED_HASHES) {
+    let cached = 0;
+    const pendingTasks = [];
+    for (const task of tasks) {
+      const hashKey = path.relative(PUBLIC_DIR, task.outPath);
+      const h = hashOf(task.lang, task.text, task.voiceGender);
+      const exists = fs.existsSync(task.outPath) && fs.statSync(task.outPath).size > 1024;
+      if (exists && hashes[hashKey] === h) {
+        cached++;
+      } else {
+        pendingTasks.push({
+          id: task.id,
+          text: task.text,
+          voice: resolveVoice(task.lang, task.voiceGender),
+          outPath: task.outPath,
+          hashKey,
+          hash: h,
+        });
+      }
+    }
+    if (pendingTasks.length === 0) {
+      return { generated: 0, cached, pending: 0, failed: 0, errors: [] };
+    }
+    const batchRes = await runEdgeBatch(pendingTasks, concurrency);
+    return {
+      generated: batchRes.generated,
+      cached,
+      pending: 0,
+      failed: batchRes.failed,
+      errors: batchRes.errors,
+    };
+  }
+
   let idx = 0;
+  let completed = 0;
   let generated = 0;
   let cached = 0;
   let pending = 0;
@@ -237,13 +440,20 @@ async function runPool(tasks, concurrency = 4) {
       const myIdx = idx++;
       const task = tasks[myIdx];
       try {
-        const res = await synthesizeToFile(task.text, task.outPath, task.lang);
+        const res = await synthesizeToFile(task.text, task.outPath, task.lang, task.voiceGender);
         if (res === 'generated') generated++;
         else if (res === 'pending') pending++;
         else cached++;
       } catch (err) {
         failed++;
         errors.push({ id: task.id, error: String(err) });
+      }
+      completed++;
+      if (!DRY_RUN && completed % 100 === 0) {
+        fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
+        console.log(
+          `[audio:generate] progress ${completed}/${tasks.length} (generated=${generated}, cached=${cached}, failed=${failed})`
+        );
       }
     }
   }
@@ -252,23 +462,66 @@ async function runPool(tasks, concurrency = 4) {
   return { generated, cached, pending, failed, errors };
 }
 
+function cleanOrphanFiles(manifest) {
+  const validRelPaths = new Set();
+  for (const url of Object.values(manifest.items)) {
+    validRelPaths.add(url.replace(/^\/+/, ''));
+  }
+  for (const url of Object.values(manifest.fr)) {
+    validRelPaths.add(url.replace(/^\/+/, ''));
+  }
+  for (const paras of Object.values(manifest.passages)) {
+    for (const sentList of paras) {
+      for (const url of sentList) {
+        validRelPaths.add(url.replace(/^\/+/, ''));
+      }
+    }
+  }
+
+  let removed = 0;
+  for (const dir of [ITEMS_DIR, PASSAGES_DIR, FR_DIR]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const entry of fs.readdirSync(dir)) {
+      if (!entry.endsWith('.mp3')) continue;
+      const fullPath = path.join(dir, entry);
+      const relPath = path.relative(PUBLIC_DIR, fullPath).replace(/\\/g, '/');
+      if (!validRelPaths.has(relPath)) {
+        fs.unlinkSync(fullPath);
+        removed++;
+      }
+    }
+  }
+
+  for (const k of Object.keys(hashes)) {
+    if (!validRelPaths.has(k.replace(/\\/g, '/'))) {
+      delete hashes[k];
+    }
+  }
+
+  return removed;
+}
+
 async function main() {
   const tasks = [];
   const manifest = { items: {}, passages: {}, fr: {} };
 
-  const addItem = (id, text) => {
+  const addItem = (id, text, voiceGender = 'female') => {
+    const clean = normalizeHebrewForTTS(applyItemSpeechOverride(id, text));
+    if (!clean) return;
     const fileName = `${id}.mp3`;
     const outPath = path.join(ITEMS_DIR, fileName);
     manifest.items[id] = `/audio/items/${fileName}`;
-    tasks.push({ id, text: cleanHebrewForTTS(applyItemSpeechOverride(id, text)), outPath, lang: 'he' });
+    tasks.push({ id, text: clean, outPath, lang: 'he', voiceGender });
   };
 
   const addFrench = (key, textFr) => {
-    if (!textFr || !textFr.trim()) return;
+    if (!textFr) return;
+    const clean = normalizeFrenchForTTS(textFr);
+    if (!clean) return;
     const fileName = `${key}.mp3`;
     const outPath = path.join(FR_DIR, fileName);
     manifest.fr[key] = `/audio/fr/${fileName}`;
-    tasks.push({ id: `fr_${key}`, text: textFr.trim(), outPath, lang: 'fr' });
+    tasks.push({ id: `fr_${key}`, text: clean, outPath, lang: 'fr', voiceGender: 'female' });
   };
 
   // 1. Chumash Vocab
@@ -299,7 +552,7 @@ async function main() {
     addFrench(s.id, s.explanationFr);
   }
 
-  // 5. All 42 Passages (Hebrew sentences + glossary + full French translation)
+  // 5. All Active Passages (CORE_PASSAGES + YEAR_LONG_PASSAGES)
   for (const p of PASSAGES_BANK) {
     addItem(`${p.id}_title`, p.titleNikud);
     const pSentences = [];
@@ -307,10 +560,17 @@ async function main() {
       const sents = splitSentences(para);
       const sentUrls = [];
       sents.forEach((sent, sIdx) => {
-        const fileName = `${p.id}_p${pIdx}_s${sIdx}.mp3`;
+        const sentId = `${p.id}_p${pIdx}_s${sIdx}`;
+        const fileName = `${sentId}.mp3`;
         const outPath = path.join(PASSAGES_DIR, fileName);
         sentUrls.push(`/audio/passages/${fileName}`);
-        tasks.push({ id: `${p.id}_p${pIdx}_s${sIdx}`, text: cleanHebrewForTTS(applyItemSpeechOverride(`${p.id}_p${pIdx}_s${sIdx}`, sent)), outPath, lang: 'he' });
+        tasks.push({
+          id: sentId,
+          text: normalizeHebrewForTTS(applyItemSpeechOverride(sentId, sent)),
+          outPath,
+          lang: 'he',
+          voiceGender: 'female',
+        });
       });
       pSentences.push(sentUrls);
     });
@@ -318,6 +578,12 @@ async function main() {
 
     if (p.translationFr) {
       addFrench(`${p.id}_full`, p.translationFr);
+    }
+
+    for (const q of p.questions) {
+      if (q.promptFr) {
+        addFrench(q.frKey || `${p.id}_${q.id}`, q.promptFr);
+      }
     }
 
     for (let gi = 0; gi < p.glossary.length; gi++) {
@@ -345,7 +611,7 @@ async function main() {
     addFrench(mb.id, mb.speechFr);
   }
 
-  // Placement spoken French check & non-spoiler question prompts + exit confirmation
+  // Placement spoken French check & non-spoiler question prompts + UI French prompts
   addFrench('pq_intro_fr', 'Est-ce que tu sais lire le français, ou est-ce que tu le comprends surtout à l’oral ?');
   addFrench('pq_basic_fr', 'Lis les trois mots écrits en hébreu et choisis celui qui correspond à l’image de la maison.');
   addFrench('pq_q1_fr', 'Choisis le mot hébreu écrit qui désigne la boisson blanche du matin.');
@@ -360,8 +626,12 @@ async function main() {
     'exit_confirm_fr',
     'Veux-tu vraiment quitter l’application ? Ne t’inquiète pas, tout ton travail est enregistré automatiquement et tu reprendras exactement au même endroit.'
   );
+  addFrench(
+    'fr_try_first_prompt',
+    'Est-ce que tu as d’abord essayé de lire tout seul en hébreu sans comprendre ?'
+  );
 
-  // Rashi Club Hero Card Intros (Hebrew + French)
+  // Rashi Club Hero Card Intros (male voice for the boys of Rashi Club)
   const rashiHeroTracks = [
     { id: 'rashi-dani', he: 'דָּנִי הַבַּלָּשׁ. בְּכָל מִלָּה מִסְתַּתֵּר סוֹד — בּוֹאוּ נִמְצָא אוֹתוֹ!', fr: 'Dans chaque mot se cache un secret — trouvons-le ensemble !' },
     { id: 'rashi-yosef', he: 'יוֹסֵף הַנַּגָּן. כְּשֶׁשָּׁרִים בְּשִׂמְחָה, הָעִבְרִית נִכְנֶסֶת לַלֵּב!', fr: 'Quand on chante avec joie, l’hébreu reste gravé dans le cœur !' },
@@ -371,14 +641,14 @@ async function main() {
     { id: 'rashi-eitan', he: 'אֵיתָן שׁוֹמֵר הַגְּנִיזָה. יַחַד, כָּל חֲבוּרַת רַשִׁ״י פּוֹתֶרֶת כָּל תַּעֲלוּמָה!', fr: 'Ensemble, le club Rashi résout même les plus grands mystères !' },
   ];
   for (const h of rashiHeroTracks) {
-    addItem(h.id, h.he);
+    addItem(h.id, h.he, 'male');
     addFrench(h.id, h.fr);
   }
 
-  // 7. Rashi Club Comic Panels (all 50 episodes × 3 panels = 150 Hebrew + 150 French)
+  // 7. Rashi Club Comic Panels (all active episodes × 3 panels, male Hebrew voice for boys' club)
   for (const ep of RASHI_EPISODES) {
     ep.panels.forEach((panel, pIdx) => {
-      addItem(`${ep.id}_p${pIdx}`, panel.bubbleNikud);
+      addItem(`${ep.id}_p${pIdx}`, panel.bubbleNikud, 'male');
       if (panel.hintFr) {
         addFrench(`${ep.id}_p${pIdx}`, panel.hintFr);
       }
@@ -386,20 +656,20 @@ async function main() {
   }
 
   if (SEED_HASHES) {
-    // Seed mode: only record hashes of existing files, never call the network.
     for (const t of tasks) {
       const k = path.relative(PUBLIC_DIR, t.outPath);
-      if (fs.existsSync(t.outPath)) hashes[k] = hashOf(t.lang, t.text);
+      if (fs.existsSync(t.outPath)) hashes[k] = hashOf(t.lang, t.text, t.voiceGender);
     }
     fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
     console.log(`Seeded ${Object.keys(hashes).length} hashes (provider: ${TTS_PROVIDER}).`);
     return;
   }
 
+  const concurrency = 4;
   console.log(
-    `[audio:generate] provider=${TTS_PROVIDER}${DRY_RUN ? ' (DRY RUN)' : ''} | total tasks=${tasks.length} | passages=${Object.keys(manifest.passages).length} | items=${Object.keys(manifest.items).length} | fr=${Object.keys(manifest.fr).length}`
+    `[audio:generate] provider=${TTS_PROVIDER} (he=${resolveVoice('he', 'female')}, he-male=${resolveVoice('he', 'male')}, fr=${resolveVoice('fr')})${DRY_RUN ? ' (DRY RUN)' : ''} | total tasks=${tasks.length} | passages=${Object.keys(manifest.passages).length} | items=${Object.keys(manifest.items).length} | fr=${Object.keys(manifest.fr).length}`
   );
-  const summary = await runPool(tasks, 4);
+  const summary = await runPool(tasks, concurrency);
   console.log('TTS summary:', summary);
 
   if (DRY_RUN) {
@@ -413,10 +683,11 @@ async function main() {
     }
   }
 
+  const orphansRemoved = cleanOrphanFiles(manifest);
   fs.writeFileSync(HASHES_PATH, JSON.stringify(hashes, null, 1));
   fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
   console.log(
-    `Saved manifest to ${MANIFEST_PATH} (passages: ${Object.keys(manifest.passages).length}, items: ${Object.keys(manifest.items).length}, fr: ${Object.keys(manifest.fr).length})`
+    `Saved manifest to ${MANIFEST_PATH} (passages: ${Object.keys(manifest.passages).length}, items: ${Object.keys(manifest.items).length}, fr: ${Object.keys(manifest.fr).length}, orphansRemoved: ${orphansRemoved})`
   );
 }
 

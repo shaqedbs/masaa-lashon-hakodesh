@@ -1,4 +1,4 @@
-import { applyPronunciationOverrides } from '../data/pronunciationOverrides.ts';
+import { normalizeHebrewForTTS } from '../data/pronunciationOverrides.ts';
 
 /**
  * הסרת סימני ניקוד וטעמים ממחרוזת עברית
@@ -23,22 +23,7 @@ export function splitSentences(paragraph: string): string[] {
  * ניקוי והכנת טקסט עברי מנוקד להגייה מדויקת במנוע הדיבור
  */
 export function cleanHebrewForTTS(input: string): string {
-  let out = applyPronunciationOverrides(input)
-    .replace(/\[\d+\]/g, '')
-    .replace(/([בלמכהו]?)[ה]['׳](?=\s|$|[.,!?:;])/g, '$1הַשֵּׁם')
-    .replace(/ט״ו/g, 'טוּ')
-    .replace(/בְּה׳\s+בְּאִיָּר/g, 'בְּהֵא בְּאִיָּר')
-    .replace(/בְּו׳\s+בְּסִיוָן/g, 'בְּוָו בְּסִיוָן')
-    .replace(/בְּי׳\s+בְּתִשְׁרֵי/g, 'בְּיוּד בְּתִשְׁרֵי')
-    .replace(/בְּכִתָּה\s+ב['׳]/g, 'בְּכִתָּה בֵּית')
-    .replace(/בְּכִתָּה\s+ד['׳]/g, 'בְּכִתָּה דָּלֶת')
-    .replace(/ש\.מ\.ר/g, 'שִׁין מֵם רֵישׁ')
-    .replace(/ש\.מ\.ע/g, 'שִׁין מֵם עַיִן')
-    .replace(/[״"]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return out;
+  return normalizeHebrewForTTS(input);
 }
 
 /**
