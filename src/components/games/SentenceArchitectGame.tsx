@@ -15,6 +15,8 @@ interface SentenceArchitectGameProps {
     accuracyPercent: number;
     itemLevel: number;
     mistakes: Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[];
+    completedItemIds?: string[];
+    missionKey?: string;
   }) => void;
 }
 
@@ -34,12 +36,20 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
   onFinishRound,
 }) => {
   const roundItems = useMemo(() => {
+    const doneSet = new Set(student.completedQuests || []);
     const eligible = SENTENCE_BANK.filter((s) => s.level <= student.currentStation);
-    const atLevel = shuffle(eligible.filter((s) => s.level === student.currentStation));
-    const belowLevel = shuffle(eligible.filter((s) => s.level < student.currentStation));
-    const prioritized = [...atLevel, ...belowLevel];
+    const newAtLevel = shuffle(eligible.filter((s) => s.level === student.currentStation && !doneSet.has(s.id)));
+    const newBelow = shuffle(eligible.filter((s) => s.level < student.currentStation && !doneSet.has(s.id)));
+    const doneAtLevel = shuffle(eligible.filter((s) => s.level === student.currentStation && doneSet.has(s.id)));
+    const doneBelow = shuffle(eligible.filter((s) => s.level < student.currentStation && doneSet.has(s.id)));
+    const prioritized = [...newAtLevel, ...newBelow, ...doneAtLevel, ...doneBelow];
     return (prioritized.length > 0 ? prioritized : SENTENCE_BANK.slice(0, 3)).slice(0, 5);
-  }, [student.currentStation]);
+  }, [student.currentStation, student.completedQuests]);
+
+  const isRepeatRound = useMemo(
+    () => roundItems.every((r) => (student.completedQuests || []).includes(r.id)),
+    [roundItems, student.completedQuests]
+  );
 
   const [index, setIndex] = useState(0);
   const [chosenTiles, setChosenTiles] = useState<string[]>([]);
@@ -130,6 +140,8 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
         accuracyPercent: accuracy,
         itemLevel: item.level,
         mistakes,
+        completedItemIds: roundItems.map((r) => r.id),
+        missionKey: 'sentences',
       });
     }
   };
@@ -141,8 +153,20 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
           <ArrowRight size={17} aria-hidden="true" />
           חזרה למפה
         </button>
-        <div className="pill-badge" style={{ background: '#DCFCE7', color: '#166534' }}>
-          🧱 בנאי המשפטים • משפט {index + 1}/{roundItems.length}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <span
+            className="pill-badge"
+            style={
+              isRepeatRound
+                ? { background: '#FEF3C7', color: '#92400E' }
+                : { background: '#DCFCE7', color: '#166534', fontWeight: 800 }
+            }
+          >
+            {isRepeatRound ? 'הושלם ✓ — לחזרה' : 'חדש! ✨'}
+          </span>
+          <div className="pill-badge" style={{ background: '#DCFCE7', color: '#166534' }}>
+            🧱 בנאי המשפטים • משפט {index + 1}/{roundItems.length}
+          </div>
         </div>
       </div>
 

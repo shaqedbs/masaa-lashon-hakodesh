@@ -28,8 +28,10 @@ import type {
   UlpanWorksheetPack,
 } from '../types/models';
 import {
+  applyRepeatMultiplier,
   calculateFairEffortCoins,
   createMistakeEntry,
+  evaluateGateChallengeResult,
   masteryToStation,
   updateStealthMastery,
 } from './adaptiveEngine';
@@ -1029,21 +1031,30 @@ export function completeStoryEpisode(
   db: AppDatabase,
   studentId: string,
   params: { episodeId: string; clueTitleHe: string; rewardCoins: number }
-): AppDatabase {
-  return updateStudent(db, studentId, (s) => {
-    const prevEps = s.storyProgress?.completedEpisodeIds || [];
+): { db: AppDatabase; coinsEarned: number; isRepeat: boolean } {
+  const target = db.students.find((s) => s.id === studentId);
+  if (!target) {
+    return { db, coinsEarned: 0, isRepeat: false };
+  }
+  const prevEps = target.storyProgress?.completedEpisodeIds || [];
+  const isRepeat = prevEps.includes(params.episodeId);
+  const reward = applyRepeatMultiplier(params.rewardCoins, isRepeat);
+
+  const nextDb = updateStudent(db, studentId, (s) => {
+    const eps = s.storyProgress?.completedEpisodeIds || [];
     const prevClues = s.storyProgress?.collectedClues || [];
     return {
       ...s,
-      effortCoins: s.effortCoins + params.rewardCoins,
-      totalEffortPoints: s.totalEffortPoints + params.rewardCoins,
+      effortCoins: s.effortCoins + reward,
+      totalEffortPoints: s.totalEffortPoints + reward,
       storyProgress: {
         ...s.storyProgress,
-        completedEpisodeIds: prevEps.includes(params.episodeId) ? prevEps : [...prevEps, params.episodeId],
+        completedEpisodeIds: eps.includes(params.episodeId) ? eps : [...eps, params.episodeId],
         collectedClues: prevClues.includes(params.clueTitleHe) ? prevClues : [...prevClues, params.clueTitleHe],
       },
     };
   });
+  return { db: nextDb, coinsEarned: reward, isRepeat };
 }
 
 export function updateStoryConfig(
@@ -1155,29 +1166,48 @@ export function recordPracticeResult(
     resolvedErrorIds?: string[];
     completedUlpanBonusId?: string;
     completedWorksheetId?: string;
+    completedItemIds?: string[];
+    missionKey?: string;
+    isRepeat?: boolean;
   }
-): { db: AppDatabase; coinsEarned: number; breakdownHe: string } {
+): { db: AppDatabase; coinsEarned: number; breakdownHe: string; isRepeat: boolean } {
   const target = db.students.find((s) => s.id === studentId);
   if (!target) {
-    return { db, coinsEarned: 0, breakdownHe: '' };
+    return { db, coinsEarned: 0, breakdownHe: '', isRepeat: false };
   }
 
   const today = new Date();
   const todayIso = toIsoDate(today);
   const isFirstToday = target.lastPracticeDate !== todayIso;
+  const existingQuests = target.completedQuests || [];
+
+  const isRepeat =
+    params.isRepeat !== undefined
+      ? params.isRepeat
+      : params.completedPassageId
+        ? target.completedPassages.includes(params.completedPassageId)
+        : params.completedItemIds && params.completedItemIds.length > 0
+          ? params.completedItemIds.every((id) => existingQuests.includes(id))
+          : false;
+
+  const activityKind: 'standard' | 'passage' = params.completedPassageId ? 'passage' : 'standard';
 
   const { coins: baseCoins, breakdownHe: baseBreakdownHe } = calculateFairEffortCoins({
     baseCompleted: true,
     accuracyPercent: params.accuracyPercent,
     isFirstToday,
     isMistakeFix: params.isMistakeFix,
+    activityKind,
+    isRepeat,
   });
 
   const hasUpgradedCompanion = Boolean(target.avatar.companion && target.avatar.companion !== 'hoopoe');
-  const coins = baseCoins + (hasUpgradedCompanion ? 2 : 0);
-  const breakdownHe = hasUpgradedCompanion
-    ? `${baseBreakdownHe} + 2 🪙 בונוס שותף למידה`
-    : baseBreakdownHe;
+  const companionBonus = !isRepeat && hasUpgradedCompanion ? 2 : 0;
+  const coins = baseCoins + companionBonus;
+  const breakdownHe =
+    companionBonus > 0
+      ? `${baseBreakdownHe} + 2 🪙 בונוס שותף למידה`
+      : baseBreakdownHe;
 
   let nextStreak = target.streakDays;
   if (isFirstToday) {
@@ -1221,6 +1251,17 @@ export function recordPracticeResult(
       ? [...target.completedPassages, params.completedPassageId]
       : target.completedPassages;
 
+  const nextQuestsSet = new Set(existingQuests);
+  if (params.completedItemIds?.length) {
+    for (const id of params.completedItemIds) {
+      nextQuestsSet.add(id);
+    }
+  }
+  if (!isRepeat && params.missionKey) {
+    nextQuestsSet.add(`mission:st${target.currentStation}:${params.missionKey}`);
+  }
+  const nextQuests = Array.from(nextQuestsSet);
+
   const nextHolidays =
     params.completedHolidayKey && !target.completedHolidays.includes(params.completedHolidayKey)
       ? [...target.completedHolidays, params.completedHolidayKey]
@@ -1244,6 +1285,7 @@ export function recordPracticeResult(
     currentStation: nextStation,
     errorLog: nextErrors,
     completedPassages: nextPassages,
+    completedQuests: nextQuests,
     completedHolidays: nextHolidays,
     recentActivityDates: nextActivityDates,
   }));
@@ -1263,5 +1305,45 @@ export function recordPracticeResult(
     nextDb = markWorksheetPackCompleted(nextDb, studentId, params.completedWorksheetId);
   }
 
-  return { db: nextDb, coinsEarned: coins, breakdownHe };
+  return { db: nextDb, coinsEarned: coins, breakdownHe, isRepeat };
+}
+
+export function recordGateChallengeOutcome(
+  db: AppDatabase,
+  studentId: string,
+  correctCount: number
+): {
+  db: AppDatabase;
+  passed: boolean;
+  nextStation: StationNumber;
+  coinsEarned: number;
+  pointsEarned: number;
+} {
+  const target = db.students.find((s) => s.id === studentId);
+  if (!target) {
+    return { db, passed: false, nextStation: 1, coinsEarned: 0, pointsEarned: 0 };
+  }
+
+  const alreadyCleared = target.gateClearedStations.includes(target.currentStation);
+  const outcome = evaluateGateChallengeResult({
+    currentStation: target.currentStation,
+    correctCount,
+    alreadyCleared,
+  });
+
+  const nextDb = updateStudent(db, studentId, (s) => ({
+    ...s,
+    gateClearedStations:
+      outcome.passed && !s.gateClearedStations.includes(s.currentStation)
+        ? [...s.gateClearedStations, s.currentStation]
+        : s.gateClearedStations,
+    currentStation: outcome.nextStation,
+    effortCoins: s.effortCoins + outcome.coinsEarned,
+    totalEffortPoints: s.totalEffortPoints + outcome.pointsEarned,
+  }));
+
+  return {
+    db: nextDb,
+    ...outcome,
+  };
 }

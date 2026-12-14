@@ -19,6 +19,8 @@ interface WordBridgeGameProps {
     accuracyPercent: number;
     itemLevel: number;
     mistakes: Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[];
+    completedItemIds?: string[];
+    missionKey?: string;
   }) => void;
 }
 
@@ -47,12 +49,19 @@ function shuffle<T>(arr: T[]): T[] {
   return c;
 }
 
-function filterUpToStation<T extends { level: number }>(items: T[], station: number): T[] {
+function filterUpToStation<T extends { id: string; level: number }>(
+  items: T[],
+  station: number,
+  completedIds: string[]
+): T[] {
+  const doneSet = new Set(completedIds);
   const eligible = items.filter((item) => item.level <= station);
   if (eligible.length > 0) {
-    const atLevel = shuffle(eligible.filter((i) => i.level === station));
-    const belowLevel = shuffle(eligible.filter((i) => i.level < station));
-    return [...atLevel, ...belowLevel];
+    const newAtLevel = shuffle(eligible.filter((i) => i.level === station && !doneSet.has(i.id)));
+    const newBelow = shuffle(eligible.filter((i) => i.level < station && !doneSet.has(i.id)));
+    const doneAtLevel = shuffle(eligible.filter((i) => i.level === station && doneSet.has(i.id)));
+    const doneBelow = shuffle(eligible.filter((i) => i.level < station && doneSet.has(i.id)));
+    return [...newAtLevel, ...newBelow, ...doneAtLevel, ...doneBelow];
   }
   const minLevel = Math.min(...items.map((i) => i.level));
   return shuffle(items.filter((i) => i.level === minLevel));
@@ -102,8 +111,10 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
       }));
     }
 
+    const completedIds = student.completedQuests || [];
+
     if (track === 'chumash') {
-      const list = filterUpToStation(CHUMASH_VOCAB, student.currentStation);
+      const list = filterUpToStation(CHUMASH_VOCAB, student.currentStation, completedIds);
       return list.slice(0, 6).map((w) => ({
         id: w.id,
         textNikud: w.textNikud,
@@ -121,7 +132,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
 
     if (track === 'false_gender') {
       const pool = VOCAB_BANK.filter((v) => v.category === 'false_gender' || v.category === 'israeli_phrases');
-      return filterUpToStation(pool, student.currentStation)
+      return filterUpToStation(pool, student.currentStation, completedIds)
         .slice(0, 6)
         .map((v) => ({
           id: v.id,
@@ -140,7 +151,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
 
     if (track === 'winter_holidays') {
       const pool = VOCAB_BANK.filter((v) => v.category === 'winter_nature' || v.category === 'holidays');
-      return filterUpToStation(pool, student.currentStation)
+      return filterUpToStation(pool, student.currentStation, completedIds)
         .slice(0, 6)
         .map((v) => ({
           id: v.id,
@@ -157,7 +168,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     }
 
     const pool = VOCAB_BANK.filter((v) => v.category === 'everyday' || v.category === 'school');
-    return filterUpToStation(pool, student.currentStation)
+    return filterUpToStation(pool, student.currentStation, completedIds)
       .slice(0, 6)
       .map((v) => ({
         id: v.id,
@@ -171,7 +182,12 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         level: v.level,
         errorCategory: 'vocab',
       }));
-  }, [assignment, student.currentStation, track]);
+  }, [assignment, student.currentStation, student.completedQuests, track]);
+
+  const isRepeatRound = useMemo(
+    () => !assignment && cards.length > 0 && cards.every((c) => (student.completedQuests || []).includes(c.id)),
+    [assignment, cards, student.completedQuests]
+  );
 
   const card = cards[index] || cards[0];
 
@@ -245,6 +261,8 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         accuracyPercent: accuracy,
         itemLevel: card.level,
         mistakes,
+        completedItemIds: assignment ? undefined : cards.map((c) => c.id),
+        missionKey: assignment ? undefined : `word_bridge_${track}`,
       });
     }
   };
@@ -256,10 +274,24 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
           <ArrowRight size={17} aria-hidden="true" />
           חזרה למפה
         </button>
-        <div className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
-          <BookMarked size={15} aria-hidden="true" />
-          {assignment ? assignment.title : 'גשר המילים ויציאת מצרים'} • {index + 1}/{cards.length}
-          {isQuiz && ' • מצב בוחן'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          {!assignment && (
+            <span
+              className="pill-badge"
+              style={
+                isRepeatRound
+                  ? { background: '#FEF3C7', color: '#92400E' }
+                  : { background: '#DCFCE7', color: '#166534', fontWeight: 800 }
+              }
+            >
+              {isRepeatRound ? 'הושלם ✓ — לחזרה' : 'חדש! ✨'}
+            </span>
+          )}
+          <div className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
+            <BookMarked size={15} aria-hidden="true" />
+            {assignment ? assignment.title : 'גשר המילים ויציאת מצרים'} • {index + 1}/{cards.length}
+            {isQuiz && ' • מצב בוחן'}
+          </div>
         </div>
       </div>
 

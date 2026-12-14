@@ -63,26 +63,54 @@ export function getScaffoldingPolicy(
   };
 }
 
+export const REPEAT_REWARD_MULTIPLIER = 0.25;
+export const REPEAT_MIN_COINS = 3;
+export const PASSAGE_NEW_BONUS_COINS = 12;
+export const GATE_CHALLENGE_PASS_COINS = 50;
+export const GATE_CHALLENGE_PARTICIPATION_COINS = 8;
+export const GATE_TOTAL_QUESTIONS = 5;
+export const GATE_PASS_THRESHOLD = 4;
+export const GATE_MISSIONS_REQUIRED = 2;
+
+export function applyRepeatMultiplier(fullReward: number, isRepeat: boolean): number {
+  if (!isRepeat) return fullReward;
+  return Math.max(REPEAT_MIN_COINS, Math.round(fullReward * REPEAT_REWARD_MULTIPLIER));
+}
+
 /**
  * חישוב מטבעות מאמץ שוויוני לחלוטין:
  * תלמיד ברמה 1 או תלמיד אולפן מקבל בדיוק אותו תגמול על השקעה כמו תלמיד ברמה 5!
+ * תוכן חדש מקבל 100%, וחזרה על תוכן שכבר הושלם מקבלת 25% (מינימום 3 מטבעות).
  */
 export function calculateFairEffortCoins(params: {
   baseCompleted: boolean;
   accuracyPercent: number;
   isFirstToday?: boolean;
   isMistakeFix?: boolean;
-}): { coins: number; breakdownHe: string } {
+  activityKind?: 'standard' | 'passage';
+  isRepeat?: boolean;
+}): { coins: number; breakdownHe: string; isRepeat: boolean } {
   const base = params.baseCompleted ? 20 : 10;
   const effortBonus = params.accuracyPercent >= 80 ? 8 : params.accuracyPercent >= 50 ? 5 : 4;
+  const passageBonus = params.activityKind === 'passage' ? PASSAGE_NEW_BONUS_COINS : 0;
   const dailyBonus = params.isFirstToday ? 10 : 0;
   const fixBonus = params.isMistakeFix ? 12 : 0;
-  const total = base + effortBonus + dailyBonus + fixBonus;
+  const rawTotal = base + effortBonus + passageBonus + dailyBonus + fixBonus;
+
+  if (params.isRepeat) {
+    const repeatCoins = applyRepeatMultiplier(rawTotal, true);
+    return {
+      coins: repeatCoins,
+      breakdownHe: `תגמול חזרה (25%): +${repeatCoins} 🪙`,
+      isRepeat: true,
+    };
+  }
 
   const parts = [`+${base} על סיום המשימה`, `+${effortBonus} על השקעה`];
+  if (passageBonus > 0) parts.push(`+${passageBonus} השלמת סיפור חדש`);
   if (dailyBonus > 0) parts.push(`+${dailyBonus} כניסה יומית`);
   if (fixBonus > 0) parts.push(`+${fixBonus} אלוף התיקונים`);
-  return { coins: total, breakdownHe: parts.join(' • ') };
+  return { coins: rawTotal, breakdownHe: parts.join(' • '), isRepeat: false };
 }
 
 /**
@@ -108,13 +136,71 @@ export function updateStealthMastery(
 }
 
 /**
- * בודק האם התלמיד מוכן ל"אתגר השער" המעצים לשלב הבא
+ * סופר כמה משימות חדשות (סיפורים או משחקים) השלים התלמיד בתחנה הנוכחית שלו
  */
-export function isReadyForGateChallenge(student: StudentProfile): boolean {
+export function countCompletedMissionsAtStation(
+  student: StudentProfile,
+  passages: { id: string; level: number }[]
+): number {
+  const station = student.currentStation;
+  const passagesAtStation = passages.filter(
+    (p) => p.level === station && student.completedPassages.includes(p.id)
+  ).length;
+  const missionPrefix = `mission:st${station}:`;
+  const gameMissionsAtStation = (student.completedQuests || []).filter((q) =>
+    q.startsWith(missionPrefix)
+  ).length;
+  return passagesAtStation + gameMissionsAtStation;
+}
+
+/**
+ * בודק האם התלמיד מוכן ל"אתגר מפתח השער 🔑" לפתיחת התחנה הבאה:
+ * נפתח לאחר 2 משימות חדשות בתחנה הנוכחית או בהגעה לרף השליטה של התחנה.
+ */
+export function isReadyForGateChallenge(
+  student: StudentProfile,
+  completedMissionsAtStation = 0
+): boolean {
   if (student.currentStation >= 6) return false;
+  if (student.gateClearedStations.includes(student.currentStation)) return false;
+  if (completedMissionsAtStation >= GATE_MISSIONS_REQUIRED) return true;
   const avg = averageMastery(student.mastery);
   const nextThreshold = student.currentStation + 0.7;
-  return avg >= nextThreshold && !student.gateClearedStations.includes(student.currentStation);
+  return avg >= nextThreshold;
+}
+
+/**
+ * מעריך תוצאה של "אתגר מפתח השער" (5 שאלות):
+ * - 4 או 5 נכונות: פותח את התחנה הבאה + בונוס חד-פעמי (50 מטבעות ונקודות).
+ * - פחות מ-4: שומר על התחנה הנוכחית (לעולם לא מוריד רמה) + מטבעות השתתפות קטנים.
+ */
+export function evaluateGateChallengeResult(params: {
+  currentStation: StationNumber;
+  correctCount: number;
+  alreadyCleared: boolean;
+}): {
+  passed: boolean;
+  nextStation: StationNumber;
+  coinsEarned: number;
+  pointsEarned: number;
+} {
+  const passed = params.correctCount >= GATE_PASS_THRESHOLD;
+  if (passed) {
+    const nextStation = Math.min(6, params.currentStation + 1) as StationNumber;
+    const reward = params.alreadyCleared ? 0 : GATE_CHALLENGE_PASS_COINS;
+    return {
+      passed: true,
+      nextStation,
+      coinsEarned: reward,
+      pointsEarned: reward,
+    };
+  }
+  return {
+    passed: false,
+    nextStation: params.currentStation,
+    coinsEarned: GATE_CHALLENGE_PARTICIPATION_COINS,
+    pointsEarned: GATE_CHALLENGE_PARTICIPATION_COINS,
+  };
 }
 
 /**

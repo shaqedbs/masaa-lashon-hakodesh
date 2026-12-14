@@ -249,6 +249,9 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
         activeHolidayPassageId,
       });
       if (aUnlocked !== bUnlocked) return aUnlocked ? -1 : 1;
+      const aDone = student.completedPassages.includes(a.id);
+      const bDone = student.completedPassages.includes(b.id);
+      if (aDone !== bDone) return aDone ? 1 : -1;
       const aRec = a.level === student.currentStation;
       const bRec = b.level === student.currentStation;
       if (aRec !== bRec) return aRec ? -1 : 1;
@@ -257,6 +260,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
   }, [
     filter,
     levelPassages,
+    student.completedPassages,
     student.currentStation,
     unlockAll,
     assignment?.builtInPackId,
@@ -386,16 +390,30 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                     }}
                   >
                     {unlocked ? (
-                      <span
-                        className="pill-badge"
-                        style={{
-                          background: recommended ? '#DCFCE7' : '#F1F5F9',
-                          color: recommended ? '#166534' : '#475569',
-                          fontSize: '0.75rem',
-                        }}
-                      >
-                        {recommended ? '⭐ מומלץ לרמה שלך' : '📖 סיפור לקריאה'}
-                      </span>
+                      isDone ? (
+                        <span
+                          className="pill-badge"
+                          style={{
+                            background: '#FEF3C7',
+                            color: '#92400E',
+                            fontSize: '0.75rem',
+                          }}
+                        >
+                          הושלם ✓ — לחזרה
+                        </span>
+                      ) : (
+                        <span
+                          className="pill-badge"
+                          style={{
+                            background: '#DCFCE7',
+                            color: '#166534',
+                            fontSize: '0.76rem',
+                            fontWeight: 800,
+                          }}
+                        >
+                          חדש! ✨ {recommended ? '• מומלץ לרמה שלך' : ''}
+                        </span>
+                      )
                     ) : (
                       <span
                         className="pill-badge"
@@ -407,14 +425,6 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                       >
                         <Lock size={12} aria-hidden="true" />
                         ייפתח בתחנה {p.level}
-                      </span>
-                    )}
-                    {isDone && (
-                      <span
-                        className="pill-badge"
-                        style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.75rem' }}
-                      >
-                        ✓ נקרא
                       </span>
                     )}
                   </div>
@@ -432,9 +442,13 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                   </p>
                 </div>
                 {unlocked ? (
-                  <button type="button" className="btn-primary" onClick={() => openPassage(p.id)}>
+                  <button
+                    type="button"
+                    className={isDone ? 'btn-soft' : 'btn-primary'}
+                    onClick={() => openPassage(p.id)}
+                  >
                     <BookOpen size={17} aria-hidden="true" />
-                    קְרָא וּפְתֹר מְשִׂימוֹת
+                    {isDone ? 'קְרָא שׁוּב לְחֲזָרָה (+10 🪙)' : 'קְרָא וּפְתֹר מְשִׂימוֹת (+40 🪙)'}
                   </button>
                 ) : (
                   <button

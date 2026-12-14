@@ -15,6 +15,8 @@ interface ReadingDetectiveGameProps {
     accuracyPercent: number;
     itemLevel: number;
     mistakes: Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[];
+    completedItemIds?: string[];
+    missionKey?: string;
   }) => void;
 }
 
@@ -34,19 +36,31 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
   onFinishRound,
 }) => {
   const roundItems = useMemo(() => {
+    const doneSet = new Set(student.completedQuests || []);
     const eligible = READING_DETECTIVE_BANK.filter(
       (item) => item.level <= student.currentStation
     );
-    const currentLevelItems = shuffle(
-      eligible.filter((item) => item.level === student.currentStation)
+    const newAtLevel = shuffle(
+      eligible.filter((item) => item.level === student.currentStation && !doneSet.has(item.id))
     );
-    const lowerLevelItems = shuffle(
-      eligible.filter((item) => item.level < student.currentStation)
+    const newBelow = shuffle(
+      eligible.filter((item) => item.level < student.currentStation && !doneSet.has(item.id))
     );
-    const prioritized = [...currentLevelItems, ...lowerLevelItems];
+    const doneAtLevel = shuffle(
+      eligible.filter((item) => item.level === student.currentStation && doneSet.has(item.id))
+    );
+    const doneBelow = shuffle(
+      eligible.filter((item) => item.level < student.currentStation && doneSet.has(item.id))
+    );
+    const prioritized = [...newAtLevel, ...newBelow, ...doneAtLevel, ...doneBelow];
     const pool = prioritized.length > 0 ? prioritized : READING_DETECTIVE_BANK.slice(0, 5);
     return pool.slice(0, 6);
-  }, [student.currentStation]);
+  }, [student.currentStation, student.completedQuests]);
+
+  const isRepeatRound = useMemo(
+    () => roundItems.every((r) => (student.completedQuests || []).includes(r.id)),
+    [roundItems, student.completedQuests]
+  );
 
   const [index, setIndex] = useState(0);
   const [solved, setSolved] = useState(false);
@@ -121,6 +135,8 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
         accuracyPercent: accuracy,
         itemLevel: item.level,
         mistakes,
+        completedItemIds: roundItems.map((r) => r.id),
+        missionKey: 'detective',
       });
     }
   };
@@ -147,8 +163,20 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
           <ArrowRight size={17} aria-hidden="true" />
           חזרה למפה
         </button>
-        <div className="pill-badge" style={{ background: '#CCFBF1', color: '#0F766E' }}>
-          🔍 בלש הקריאה • שאלה {index + 1} מתוך {roundItems.length}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <span
+            className="pill-badge"
+            style={
+              isRepeatRound
+                ? { background: '#FEF3C7', color: '#92400E' }
+                : { background: '#DCFCE7', color: '#166534', fontWeight: 800 }
+            }
+          >
+            {isRepeatRound ? 'הושלם ✓ — לחזרה' : 'חדש! ✨'}
+          </span>
+          <div className="pill-badge" style={{ background: '#CCFBF1', color: '#0F766E' }}>
+            🔍 בלש הקריאה • שאלה {index + 1} מתוך {roundItems.length}
+          </div>
         </div>
       </div>
 

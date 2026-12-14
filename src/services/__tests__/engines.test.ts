@@ -9,13 +9,27 @@ import {
   isStreakProtectedSince,
 } from '../hebrewCalendar';
 import {
+  applyRepeatMultiplier,
   calculateFairEffortCoins,
+  countCompletedMissionsAtStation,
+  evaluateGateChallengeResult,
   evaluatePlacementQuest,
+  GATE_CHALLENGE_PARTICIPATION_COINS,
+  GATE_CHALLENGE_PASS_COINS,
   getScaffoldingPolicy,
   isPassageUnlockedForStudent,
+  isReadyForGateChallenge,
   updateStealthMastery,
 } from '../adaptiveEngine';
-import { DEFAULT_AUDIO_PREFS, DEFAULT_BOYS_AVATAR, hydrateDatabase, loadDatabase } from '../dataStore';
+import {
+  completeStoryEpisode,
+  DEFAULT_AUDIO_PREFS,
+  DEFAULT_BOYS_AVATAR,
+  hydrateDatabase,
+  loadDatabase,
+  recordGateChallengeOutcome,
+  recordPracticeResult,
+} from '../dataStore';
 import { resolvePublicUrl } from '../speechEngine';
 import { analyzeHebrewWorksheetText } from '../worksheetAnalyzer';
 import type { HolidayKey, StationNumber, StudentProfile } from '../../types/models';
@@ -24,9 +38,10 @@ import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
 import { READING_DETECTIVE_BANK } from '../../data/readingDetectiveBank';
 import { SENTENCE_BANK } from '../../data/sentenceBank';
-import { CORE_PASSAGES, PASSAGES_BANK } from '../../data/passagesBank';
+import { PASSAGES_BANK } from '../../data/passagesBank';
 import { SHOP_ITEMS } from '../../data/shopCatalog';
 import { PLACEMENT_QUESTIONS } from '../../components/PlacementQuest';
+import { buildStationGateQuestions } from '../../components/StationGateChallenge';
 import { RASHI_EPISODES, RASHI_HEROES } from '../../data/rashiSagaBank';
 import { splitSentences, stripNikud } from '../../utils/hebrewText';
 import { buildLevelAdaptedTasks } from '../../utils/passageTasks';
@@ -561,5 +576,209 @@ describe('Golden Core Passages, Level-Adapted Tasks, Retry Feedback, and Option 
     for (const s of seed.students) {
       expect(s.name).not.toContain('שקד');
     }
+  });
+});
+
+describe('Golden Core Economy Calibration, Repeat Diminishing Returns, and Station Gate Challenge', () => {
+  it('balances 1-pass Golden Core income within 105%–125% of Episode 12 points (1,440) and full shop cost', () => {
+    const passageReward = calculateFairEffortCoins({
+      baseCompleted: true,
+      accuracyPercent: 85,
+      activityKind: 'passage',
+    }).coins;
+    const gameRoundReward = calculateFairEffortCoins({
+      baseCompleted: true,
+      accuracyPercent: 85,
+    }).coins;
+
+    const totalPassagesIncome = PASSAGES_BANK.length * passageReward; // 17 * 40 = 680
+    const totalComicsIncome = RASHI_EPISODES.reduce((sum, ep) => sum + ep.rewardCoins, 0); // 12 * 30 = 360
+    const vocabRounds = Math.ceil((CHUMASH_VOCAB.length + VOCAB_BANK.length) / 6); // ceil(45/6) = 8
+    const detectiveRounds = Math.ceil(READING_DETECTIVE_BANK.length / 6); // ceil(16/6) = 3
+    const sentenceRounds = Math.ceil(SENTENCE_BANK.length / 5); // ceil(9/5) = 2
+    const gateCount = 5; // Stations 1->2, 2->3, 3->4, 4->5, 5->6
+
+    const totalGoldenCoreEarned =
+      totalPassagesIncome +
+      totalComicsIncome +
+      vocabRounds * gameRoundReward +
+      detectiveRounds * gameRoundReward +
+      sentenceRounds * gameRoundReward +
+      gateCount * GATE_CHALLENGE_PASS_COINS;
+
+    const ep12RequiredPoints = RASHI_EPISODES[RASHI_EPISODES.length - 1].requiredTotalEffortPoints;
+    expect(ep12RequiredPoints).toBe(1440);
+
+    const permanentShopCost = SHOP_ITEMS.filter((i) => i.slot !== 'powerup').reduce(
+      (sum, item) => sum + item.cost,
+      0
+    );
+    const allShopCost = SHOP_ITEMS.reduce((sum, item) => sum + item.cost, 0);
+
+    const pointsRatio = totalGoldenCoreEarned / ep12RequiredPoints;
+    const permanentShopRatio = totalGoldenCoreEarned / permanentShopCost;
+    const allShopRatio = totalGoldenCoreEarned / allShopCost;
+
+    expect(pointsRatio).toBeGreaterThanOrEqual(1.05);
+    expect(pointsRatio).toBeLessThanOrEqual(1.25);
+    expect(permanentShopRatio).toBeGreaterThanOrEqual(1.05);
+    expect(permanentShopRatio).toBeLessThanOrEqual(1.25);
+    expect(allShopRatio).toBeGreaterThanOrEqual(1.05);
+    expect(allShopRatio).toBeLessThanOrEqual(1.25);
+
+    // 3 stories alone should never buy more than 20% of the shop
+    expect(3 * passageReward).toBeLessThan(permanentShopCost * 0.2);
+  });
+
+  it('awards 100% for new content and 25% diminishing returns for repeat content across passages, games, and comics', () => {
+    const newPassage = calculateFairEffortCoins({
+      baseCompleted: true,
+      accuracyPercent: 85,
+      activityKind: 'passage',
+      isRepeat: false,
+    });
+    const repeatPassage = calculateFairEffortCoins({
+      baseCompleted: true,
+      accuracyPercent: 85,
+      activityKind: 'passage',
+      isRepeat: true,
+    });
+    expect(newPassage.coins).toBe(40);
+    expect(repeatPassage.coins).toBe(10);
+    expect(repeatPassage.isRepeat).toBe(true);
+
+    const newGame = calculateFairEffortCoins({
+      baseCompleted: true,
+      accuracyPercent: 85,
+      isRepeat: false,
+    });
+    const repeatGame = calculateFairEffortCoins({
+      baseCompleted: true,
+      accuracyPercent: 85,
+      isRepeat: true,
+    });
+    expect(newGame.coins).toBe(28);
+    expect(repeatGame.coins).toBe(7);
+    expect(applyRepeatMultiplier(8, true)).toBe(3); // respects positive minimum floor
+
+    // Integration through dataStore: first completion vs repeat completion
+    const baseDb = loadDatabase();
+    const stu = makeTestStudent({
+      id: 'stu-econ-test',
+      lastPracticeDate: new Date().toISOString().slice(0, 10),
+      completedPassages: [],
+      completedQuests: [],
+      storyProgress: {
+        ownedHeroIds: ['rashi-dani'],
+        completedEpisodeIds: [],
+        collectedClues: [],
+        activeCampaignId: 'saga-genizah',
+      },
+    });
+    const dbWithStu = { ...baseDb, students: [stu] };
+
+    const firstStory = recordPracticeResult(dbWithStu, stu.id, {
+      axis: 'comprehension',
+      accuracyPercent: 90,
+      itemLevel: 1,
+      completedPassageId: PASSAGES_BANK[0].id,
+    });
+    expect(firstStory.isRepeat).toBe(false);
+    expect(firstStory.coinsEarned).toBe(40);
+
+    const secondStorySame = recordPracticeResult(firstStory.db, stu.id, {
+      axis: 'comprehension',
+      accuracyPercent: 90,
+      itemLevel: 1,
+      completedPassageId: PASSAGES_BANK[0].id,
+    });
+    expect(secondStorySame.isRepeat).toBe(true);
+    expect(secondStorySame.coinsEarned).toBe(10);
+
+    const firstEp = completeStoryEpisode(secondStorySame.db, stu.id, {
+      episodeId: RASHI_EPISODES[0].id,
+      clueTitleHe: RASHI_EPISODES[0].clueTitleHe,
+      rewardCoins: RASHI_EPISODES[0].rewardCoins,
+    });
+    expect(firstEp.isRepeat).toBe(false);
+    expect(firstEp.coinsEarned).toBe(30);
+
+    const repeatEp = completeStoryEpisode(firstEp.db, stu.id, {
+      episodeId: RASHI_EPISODES[0].id,
+      clueTitleHe: RASHI_EPISODES[0].clueTitleHe,
+      rewardCoins: RASHI_EPISODES[0].rewardCoins,
+    });
+    expect(repeatEp.isRepeat).toBe(true);
+    expect(repeatEp.coinsEarned).toBe(8);
+  });
+
+  it('unlocks Station Gate Challenge after 2 new missions, advances station on 4/5+, and never demotes below 4/5', () => {
+    const level1Passages = PASSAGES_BANK.filter((p) => p.level === 1);
+    const stuStart = makeTestStudent({
+      id: 'stu-gate-test',
+      currentStation: 1,
+      mastery: { decoding: 1.2, vocabulary: 1.2, comprehension: 1.2, expression: 1.2 },
+      completedPassages: [level1Passages[0].id],
+      completedQuests: [],
+    });
+    expect(countCompletedMissionsAtStation(stuStart, PASSAGES_BANK)).toBe(1);
+    expect(isReadyForGateChallenge(stuStart, 1)).toBe(false);
+
+    const stuReady = {
+      ...stuStart,
+      completedQuests: ['mission:st1:detective'],
+    };
+    const missionsCount = countCompletedMissionsAtStation(stuReady, PASSAGES_BANK);
+    expect(missionsCount).toBe(2);
+    expect(isReadyForGateChallenge(stuReady, missionsCount)).toBe(true);
+
+    // Every station 1..5 builds 5 dynamic questions across all 4 categories with valid French support
+    for (const st of [1, 2, 3, 4, 5] as StationNumber[]) {
+      const qs = buildStationGateQuestions(st);
+      expect(qs.length).toBe(5);
+      expect(qs.filter((q) => q.kind === 'vocab').length).toBe(2);
+      expect(qs.filter((q) => q.kind === 'detective').length).toBe(1);
+      expect(qs.filter((q) => q.kind === 'sentence').length).toBe(1);
+      expect(qs.filter((q) => q.kind === 'comprehension').length).toBe(1);
+      for (const q of qs) {
+        expect(q.correctIndex).toBeGreaterThanOrEqual(0);
+        expect(q.correctIndex).toBeLessThan(q.options.length);
+        expect(q.frKey.length).toBeGreaterThan(0);
+        expect(q.writtenFr.length).toBeGreaterThan(0);
+      }
+    }
+
+    // Fewer than 4/5: never demotes, grants participation coins, keeps gate uncleared
+    const failEval = evaluateGateChallengeResult({
+      currentStation: 2,
+      correctCount: 3,
+      alreadyCleared: false,
+    });
+    expect(failEval.passed).toBe(false);
+    expect(failEval.nextStation).toBe(2);
+    expect(failEval.coinsEarned).toBe(GATE_CHALLENGE_PARTICIPATION_COINS);
+
+    const baseDb = loadDatabase();
+    const dbGate = {
+      ...baseDb,
+      students: [makeTestStudent({ id: 'stu-gate-2', currentStation: 2, effortCoins: 100, totalEffortPoints: 100 })],
+    };
+    const afterFail = recordGateChallengeOutcome(dbGate, 'stu-gate-2', 3);
+    expect(afterFail.passed).toBe(false);
+    expect(afterFail.nextStation).toBe(2);
+    expect(afterFail.db.students[0].currentStation).toBe(2);
+    expect(afterFail.db.students[0].gateClearedStations).toEqual([]);
+    expect(afterFail.db.students[0].effortCoins).toBe(100 + GATE_CHALLENGE_PARTICIPATION_COINS);
+
+    // 4/5 passes: advances to station 3 and awards one-time bonus
+    const afterPass = recordGateChallengeOutcome(afterFail.db, 'stu-gate-2', 4);
+    expect(afterPass.passed).toBe(true);
+    expect(afterPass.nextStation).toBe(3);
+    expect(afterPass.coinsEarned).toBe(GATE_CHALLENGE_PASS_COINS);
+    expect(afterPass.db.students[0].currentStation).toBe(3);
+    expect(afterPass.db.students[0].gateClearedStations).toContain(2);
+    expect(afterPass.db.students[0].effortCoins).toBe(
+      100 + GATE_CHALLENGE_PARTICIPATION_COINS + GATE_CHALLENGE_PASS_COINS
+    );
   });
 });

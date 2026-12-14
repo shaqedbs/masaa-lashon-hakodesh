@@ -19,7 +19,6 @@ import type {
   MasteryAxes,
   RashiHeroId,
   SagaCampaignId,
-  StationNumber,
   StudentProfile,
   StudentSessionCheckpoint,
   TeacherProfile,
@@ -33,6 +32,7 @@ import {
   completeStoryEpisode,
   loadDatabase,
   loadLastActiveStudentId,
+  recordGateChallengeOutcome,
   recordPracticeResult,
   saveDatabase,
   saveLastActiveStudentId,
@@ -41,6 +41,7 @@ import {
   updateStudent,
 } from './services/dataStore';
 import { getShelfItemsByTier, SHELF_TIER_META, type ShopItem } from './data/shopCatalog';
+import { PASSAGES_BANK } from './data/passagesBank';
 import {
   getSpeechPlaybackState,
   playFrenchAudio,
@@ -52,6 +53,7 @@ import { AUDIO_SPEED_EVENT } from './utils/audioSpeed';
 import { AuthScreen } from './components/AuthScreen';
 import { PlacementQuest } from './components/PlacementQuest';
 import { JourneyMap, type ActiveGameRoute } from './components/JourneyMap';
+import { StationGateChallenge } from './components/StationGateChallenge';
 import { ReadingDetectiveGame } from './components/games/ReadingDetectiveGame';
 import { WordBridgeGame } from './components/games/WordBridgeGame';
 import { SentenceArchitectGame } from './components/games/SentenceArchitectGame';
@@ -81,6 +83,8 @@ function describeRouteLabelHe(r: ActiveGameRoute): string {
       return 'בונה המשפטים';
     case 'comprehension':
       return 'ספריית הסיפורים';
+    case 'gate_challenge':
+      return 'אתגר מפתח השער';
     case 'review_box':
       return 'תיבת התיקונים';
     default:
@@ -117,6 +121,8 @@ function checkpointToRoute(cp?: StudentSessionCheckpoint): ActiveGameRoute {
         passageId: cp.detail?.passageId,
         filter: (cp.detail?.filter as 'all' | 'winter_nature' | 'holiday') || 'all',
       };
+    case 'gate_challenge':
+      return { view: 'gate_challenge' };
     case 'review_box':
       return { view: 'review_box' };
     default:
@@ -591,8 +597,15 @@ export function App() {
     assignmentId?: string;
     completedUlpanBonusId?: string;
     completedWorksheetId?: string;
+    completedItemIds?: string[];
+    missionKey?: string;
   }) => {
-    const { db: afterOutcome, coinsEarned, breakdownHe } = recordPracticeResult(db, activeStudent.id, params);
+    const {
+      db: afterOutcome,
+      coinsEarned,
+      breakdownHe,
+      isRepeat,
+    } = recordPracticeResult(db, activeStudent.id, params);
     let finalDb = afterOutcome;
     if (params.assignmentId) {
       finalDb = saveDatabase({
@@ -619,7 +632,9 @@ export function App() {
     setRoute({ view: 'map' });
     setRewardToast({
       coins: coinsEarned,
-      text: `כל הכבוד! זכית ב-${coinsEarned} מטבעות מאמץ (${breakdownHe})`,
+      text: isRepeat
+        ? `חזרה מעולה! זכית ב-${coinsEarned} מטבעות ונקודות. על משימה חדשה מקבלים פי 4 מטבעות ונקודות ⭐`
+        : `כל הכבוד! זכית ב-${coinsEarned} מטבעות מאמץ (${breakdownHe})`,
     });
   };
 
@@ -727,19 +742,20 @@ export function App() {
     handleUpdateDb(next);
   };
 
-  const handlePassGateChallenge = () => {
-    const nextStation = Math.min(6, activeStudent.currentStation + 1) as StationNumber;
-    const next = updateStudent(db, activeStudent.id, (s) => ({
-      ...s,
-      gateClearedStations: s.gateClearedStations.includes(s.currentStation)
-        ? s.gateClearedStations
-        : [...s.gateClearedStations, s.currentStation],
-      currentStation: nextStation,
-      effortCoins: s.effortCoins + 25,
-      totalEffortPoints: s.totalEffortPoints + 25,
-    }));
-    handleUpdateDb(next);
-    setRewardToast({ coins: 25, text: `🎉 פתחת את השער לתחנה ${nextStation} (+25 מטבעות בונוס)!` });
+  const handleGateChallengeComplete = (result: { correctCount: number; passed: boolean }) => {
+    const outcome = recordGateChallengeOutcome(db, activeStudent.id, result.correctCount);
+    handleUpdateDb(outcome.db);
+    if (outcome.passed) {
+      setRewardToast({
+        coins: outcome.coinsEarned,
+        text: `🔑 יש! פתחת את השער לתחנה ${outcome.nextStation}${outcome.coinsEarned > 0 ? ` (+${outcome.coinsEarned} מטבעות ונקודות בונוס)` : ''}!`,
+      });
+    } else if (outcome.coinsEarned > 0) {
+      setRewardToast({
+        coins: outcome.coinsEarned,
+        text: `🌟 איזה מאמץ! זכית ב-${outcome.coinsEarned} מטבעות השתתפות — עוד תרגול קצר ונפתח את השער!`,
+      });
+    }
   };
 
   const classVouchers = db.teacherVouchers.filter((v) => v.classId === activeStudent.classId);
@@ -920,9 +936,39 @@ export function App() {
               storyConfig={db.storyConfig}
               previewHolidayOverride={previewHolidayOverride}
               onNavigate={(r) => navigateWithSave(r)}
-              onPassGateChallenge={handlePassGateChallenge}
             />
           )}
+
+          {route.view === 'gate_challenge' && (() => {
+            const nextNewPassage =
+              PASSAGES_BANK.find(
+                (p) =>
+                  p.level === activeStudent.currentStation &&
+                  !activeStudent.completedPassages.includes(p.id)
+              ) ||
+              PASSAGES_BANK.find(
+                (p) =>
+                  p.level <= activeStudent.currentStation &&
+                  !activeStudent.completedPassages.includes(p.id)
+              );
+            return (
+              <StationGateChallenge
+                student={activeStudent}
+                recommendedMissionLabel={
+                  nextNewPassage ? `קרא סיפור חדש: ${nextNewPassage.titlePlain}` : 'תרגול מילים חדש'
+                }
+                onExit={() => navigateWithSave({ view: 'map' })}
+                onGoToRecommendedMission={() => {
+                  if (nextNewPassage) {
+                    navigateWithSave({ view: 'comprehension', passageId: nextNewPassage.id });
+                  } else {
+                    navigateWithSave({ view: 'word_bridge', track: 'chumash' });
+                  }
+                }}
+                onCompleteChallenge={handleGateChallengeComplete}
+              />
+            );
+          })()}
 
           {route.view === 'rashi_club' && (
             <RashiClubAndSaga
@@ -942,11 +988,13 @@ export function App() {
                 );
               }}
               onCompleteEpisode={(res) => {
-                const nextDb = completeStoryEpisode(db, activeStudent.id, res);
+                const { db: nextDb, coinsEarned, isRepeat } = completeStoryEpisode(db, activeStudent.id, res);
                 handleUpdateDb(nextDb);
                 setRewardToast({
-                  coins: res.rewardCoins,
-                  text: `כל הכבוד! אספת רמז חדש (${res.clueTitleHe}) וזכית ב-${res.rewardCoins} מטבעות!`,
+                  coins: coinsEarned,
+                  text: isRepeat
+                    ? `חזרה מעולה על הפרק! זכית ב-${coinsEarned} מטבעות. על משימה חדשה מקבלים פי 4 מטבעות ונקודות ⭐`
+                    : `כל הכבוד! אספת רמז חדש (${res.clueTitleHe}) וזכית ב-${coinsEarned} מטבעות!`,
                 });
               }}
             />
@@ -962,6 +1010,8 @@ export function App() {
                   accuracyPercent: res.accuracyPercent,
                   itemLevel: res.itemLevel,
                   mistakes: res.mistakes,
+                  completedItemIds: res.completedItemIds,
+                  missionKey: res.missionKey,
                 })
               }
             />
@@ -981,6 +1031,8 @@ export function App() {
                   itemLevel: res.itemLevel,
                   mistakes: res.mistakes,
                   assignmentId: route.assignment?.id,
+                  completedItemIds: res.completedItemIds,
+                  missionKey: res.missionKey,
                 })
               }
             />
@@ -996,6 +1048,8 @@ export function App() {
                   accuracyPercent: res.accuracyPercent,
                   itemLevel: res.itemLevel,
                   mistakes: res.mistakes,
+                  completedItemIds: res.completedItemIds,
+                  missionKey: res.missionKey,
                 })
               }
             />

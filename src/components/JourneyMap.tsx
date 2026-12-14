@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -7,20 +7,21 @@ import {
   Compass,
   Flame,
   Hammer,
+  KeyRound,
   Search,
   ShieldCheck,
-  Sparkles,
-  Trophy,
-  XCircle,
 } from 'lucide-react';
 import type { Classroom, HolidayKey, StoryConfig, StudentProfile, TeacherAssignment } from '../types/models';
 import { STATION_META } from '../data/i18nGender';
 import { PASSAGES_BANK } from '../data/passagesBank';
+import { CHUMASH_VOCAB } from '../data/chumashVocab';
+import { VOCAB_BANK } from '../data/vocabBank';
+import { READING_DETECTIVE_BANK } from '../data/readingDetectiveBank';
+import { SENTENCE_BANK } from '../data/sentenceBank';
 import { getSagaCampaignMeta, RASHI_EPISODES, RASHI_HEROES } from '../data/rashiSagaBank';
 import { getActiveHolidayPrep, getHebrewDayInfo } from '../services/hebrewCalendar';
-import { isReadyForGateChallenge } from '../services/adaptiveEngine';
+import { countCompletedMissionsAtStation, isReadyForGateChallenge } from '../services/adaptiveEngine';
 import { resolvePublicUrl } from '../services/speechEngine';
-import { getEncouragingRetryMessage, getSuccessMessage } from '../utils/retryFeedback';
 import { HoopoeMascot } from './HoopoeMascot';
 import { StudentLandscapeBanner } from './ToraniAvatar';
 
@@ -30,6 +31,7 @@ export type ActiveGameRoute =
   | { view: 'word_bridge'; track?: 'chumash' | 'everyday' | 'false_gender' | 'winter_holidays'; assignment?: TeacherAssignment }
   | { view: 'sentences'; assignment?: TeacherAssignment }
   | { view: 'comprehension'; passageId?: string; filter?: 'all' | 'winter_nature' | 'holiday'; assignment?: TeacherAssignment }
+  | { view: 'gate_challenge' }
   | { view: 'review_box' }
   | { view: 'shop' }
   | { view: 'rashi_club' }
@@ -42,7 +44,6 @@ interface JourneyMapProps {
   storyConfig?: StoryConfig;
   previewHolidayOverride: HolidayKey | null;
   onNavigate: (route: ActiveGameRoute) => void;
-  onPassGateChallenge: () => void;
 }
 
 export const JourneyMap: React.FC<JourneyMapProps> = ({
@@ -52,19 +53,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
   storyConfig = { activeCampaigns: ['saga-genizah'], pacingMode: 'multi_month', seasonNumber: 1 },
   previewHolidayOverride,
   onNavigate,
-  onPassGateChallenge,
 }) => {
-  const gateDialogRef = useRef<HTMLDialogElement>(null);
-  const gateTitleId = useId();
-  const [gateStep, setGateStep] = useState(0);
-  const [gateWrongOpts, setGateWrongOpts] = useState<number[]>([]);
-  const [gateSolved, setGateSolved] = useState(false);
-  const [gateHadError, setGateHadError] = useState(false);
-  const [gateAttempts, setGateAttempts] = useState(0);
-  const [gateRetryMsg, setGateRetryMsg] = useState<string | null>(null);
-  const [gateFirstTryCount, setGateFirstTryCount] = useState(0);
-  const [gateDone, setGateDone] = useState(false);
-
   const dayInfo = useMemo(() => getHebrewDayInfo(new Date()), []);
   const activeHoliday = useMemo(() => {
     if (previewHolidayOverride) {
@@ -86,7 +75,41 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
 
   const currentMeta = STATION_META.find((s) => s.station === student.currentStation)!;
   const openMistakes = student.errorLog.filter((e) => !e.resolved);
-  const gateReady = isReadyForGateChallenge(student);
+  const completedMissionsAtStation = useMemo(
+    () => countCompletedMissionsAtStation(student, PASSAGES_BANK),
+    [student]
+  );
+  const gateReady = isReadyForGateChallenge(student, completedMissionsAtStation);
+
+  const completedQuests = student.completedQuests || [];
+  const newDetectiveCount = useMemo(
+    () =>
+      READING_DETECTIVE_BANK.filter(
+        (i) => i.level <= student.currentStation && !completedQuests.includes(i.id)
+      ).length,
+    [student.currentStation, completedQuests]
+  );
+  const newVocabCount = useMemo(
+    () =>
+      [...CHUMASH_VOCAB, ...VOCAB_BANK].filter(
+        (i) => i.level <= student.currentStation && !completedQuests.includes(i.id)
+      ).length,
+    [student.currentStation, completedQuests]
+  );
+  const newSentenceCount = useMemo(
+    () =>
+      SENTENCE_BANK.filter(
+        (i) => i.level <= student.currentStation && !completedQuests.includes(i.id)
+      ).length,
+    [student.currentStation, completedQuests]
+  );
+  const newPassageCount = useMemo(
+    () =>
+      PASSAGES_BANK.filter(
+        (p) => p.level <= student.currentStation && !student.completedPassages.includes(p.id)
+      ).length,
+    [student.currentStation, student.completedPassages]
+  );
 
   const myAssignments = assignments.filter((a) => {
     if (a.classId !== student.classId) return false;
@@ -175,58 +198,6 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
     nextUnreadPassage,
     onNavigate,
   ]);
-
-  const gateQuestions = [
-    {
-      q: 'בְּחַר אֶת הַמִּשְׁפָּט הַנָּכוֹן בְּעִבְרִית:',
-      opts: ['הַשֻּׁלְחָן הַגָּדוֹל נִמְצָא בַּכִּתָּה', 'הַשֻּׁלְחָן הַגְּדוֹלָה נִמְצֵאת בַּכִּתָּה'],
-      correct: 0,
-    },
-    {
-      q: 'אֵיךְ נָכוֹן לְהַשְׁלִים: "הַתַּלְמִיד שָׁאַל ___ הַמּוֹרֶה עַל הַחוּמָּשׁ"?',
-      opts: ['אֶת', 'לְ', 'בְּ'],
-      correct: 0,
-    },
-    {
-      q: 'מַה פֵּרוּשׁ הַמִּלָּה "חָלָב" לְעוּמַּת "כֶּלֶב"?',
-      opts: ['חָלָב הוּא מַשְׁקֶה לָבָן, כֶּלֶב הוּא חַיָּה', 'שְׁנֵיהֶם אוֹתוֹ הַדָּבָר'],
-      correct: 0,
-    },
-  ];
-
-  const handleGatePick = (idx: number) => {
-    if (gateSolved || gateWrongOpts.includes(idx)) return;
-    const isRight = idx === gateQuestions[gateStep].correct;
-
-    if (isRight) {
-      setGateSolved(true);
-      setGateRetryMsg(null);
-      if (!gateHadError) {
-        setGateFirstTryCount((c) => c + 1);
-      }
-      return;
-    }
-
-    const nextAtt = gateAttempts + 1;
-    setGateWrongOpts((prev) => [...prev, idx]);
-    setGateHadError(true);
-    setGateAttempts(nextAtt);
-    setGateRetryMsg(getEncouragingRetryMessage(nextAtt, student.gender, 'choice'));
-  };
-
-  const handleGateAdvance = () => {
-    if (gateStep + 1 < gateQuestions.length) {
-      setGateStep(gateStep + 1);
-      setGateWrongOpts([]);
-      setGateSolved(false);
-      setGateHadError(false);
-      setGateAttempts(0);
-      setGateRetryMsg(null);
-    } else {
-      setGateDone(true);
-      onPassGateChallenge();
-    }
-  };
 
   const ownedCount = student.storyProgress?.ownedHeroIds?.length || 1;
   const activeEpisodeIds = useMemo(() => new Set(RASHI_EPISODES.map((e) => e.id)), []);
@@ -351,7 +322,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
         </section>
       )}
 
-      {/* Gate Challenge Banner (shown only when earned) */}
+      {/* Gate Challenge Banner (lights up after 2 new missions or mastery threshold — never forced) */}
       {gateReady && (
         <section
           className="game-card anim-pop"
@@ -365,32 +336,25 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
             flexWrap: 'wrap',
           }}
         >
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, color: '#92400E', fontSize: '1.08rem' }}>
-              <Trophy size={19} aria-hidden="true" />
-              אתגר השער לתחנה {student.currentStation + 1} נפתח!
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: 1, minWidth: 220 }}>
+            <HoopoeMascot mood="happy" size={56} animate={false} />
+            <div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, color: '#92400E', fontSize: '1.08rem' }}>
+                <KeyRound size={19} aria-hidden="true" />
+                🔑 אתגר מפתח השער — פתח את תחנה {student.currentStation + 1}!
+              </div>
+              <p style={{ margin: '0.2rem 0 0', color: '#78350F', fontSize: '0.9rem' }}>
+                5 חידות קצרות וכיפיות עם הדוכיפת — בלי לחץ ובלי שעון, פותחות את התחנה הבאה (+50 🪙)!
+              </p>
             </div>
-            <p style={{ margin: '0.2rem 0 0', color: '#78350F', fontSize: '0.9rem' }}>
-              3 שאלות קצרות וכיפיות שפותחות את התחנה הבאה במסע!
-            </p>
           </div>
           <button
             type="button"
             className="btn-primary"
-            onClick={() => {
-              setGateStep(0);
-              setGateWrongOpts([]);
-              setGateSolved(false);
-              setGateHadError(false);
-              setGateAttempts(0);
-              setGateRetryMsg(null);
-              setGateFirstTryCount(0);
-              setGateDone(false);
-              gateDialogRef.current?.showModal();
-            }}
+            onClick={() => onNavigate({ view: 'gate_challenge' })}
           >
-            <Sparkles size={17} aria-hidden="true" />
-            פְּתַח אֶת הַשַּׁעַר!
+            <KeyRound size={17} aria-hidden="true" />
+            🔑 אתגר מפתח השער — פתח את תחנה {student.currentStation + 1}!
           </button>
         </section>
       )}
@@ -403,61 +367,125 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))', gap: '0.85rem' }}>
           <div className="game-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.7rem' }}>
             <div>
-              <div className="pill-badge" style={{ background: '#CCFBF1', color: '#0F766E', marginBottom: '0.45rem' }}>
-                <Search size={14} aria-hidden="true" /> דיוק קריאה וניקוד
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                <div className="pill-badge" style={{ background: '#CCFBF1', color: '#0F766E' }}>
+                  <Search size={14} aria-hidden="true" /> דיוק קריאה וניקוד
+                </div>
+                <span
+                  className="pill-badge"
+                  style={
+                    newDetectiveCount > 0
+                      ? { background: '#DCFCE7', color: '#166534', fontSize: '0.74rem', fontWeight: 800 }
+                      : { background: '#FEF3C7', color: '#92400E', fontSize: '0.74rem' }
+                  }
+                >
+                  {newDetectiveCount > 0 ? 'חדש! ✨' : 'הושלם ✓ — לחזרה'}
+                </span>
               </div>
               <h3 style={{ fontSize: '1.12rem', marginBottom: '0.25rem' }}>בַּלָּשׁ הַקְּרִיאָה</h3>
               <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
                 קרא ובחר את המילה המדויקת לפי ההקשר והניקוד.
               </p>
             </div>
-            <button type="button" className="btn-primary" onClick={() => onNavigate({ view: 'detective' })}>
-              שַׂחֵק עַכְשָׁו (+28 🪙)
+            <button
+              type="button"
+              className={newDetectiveCount > 0 ? 'btn-primary' : 'btn-soft'}
+              onClick={() => onNavigate({ view: 'detective' })}
+            >
+              {newDetectiveCount > 0 ? 'שַׂחֵק עַכְשָׁו (+28 🪙)' : 'תִּרְגּוּל חֲזָרָה (+7 🪙)'}
             </button>
           </div>
 
           <div className="game-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.7rem' }}>
             <div>
-              <div className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', marginBottom: '0.45rem' }}>
-                <Compass size={14} aria-hidden="true" /> אוצר מילים ויציאת מצרים
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                <div className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
+                  <Compass size={14} aria-hidden="true" /> אוצר מילים ויציאת מצרים
+                </div>
+                <span
+                  className="pill-badge"
+                  style={
+                    newVocabCount > 0
+                      ? { background: '#DCFCE7', color: '#166534', fontSize: '0.74rem', fontWeight: 800 }
+                      : { background: '#FEF3C7', color: '#92400E', fontSize: '0.74rem' }
+                  }
+                >
+                  {newVocabCount > 0 ? 'חדש! ✨' : 'הושלם ✓ — לחזרה'}
+                </span>
               </div>
               <h3 style={{ fontSize: '1.12rem', marginBottom: '0.25rem' }}>גֶּשֶׁר הַמִּלִּים</h3>
               <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
                 מילים מסיפור יציאת מצרים, יומיום, חגים ומלכודות זכר/נקבה.
               </p>
             </div>
-            <button type="button" className="btn-primary" onClick={() => onNavigate({ view: 'word_bridge', track: 'chumash' })}>
-              לְגֶשֶׁר הַמִּלִּים (+28 🪙)
+            <button
+              type="button"
+              className={newVocabCount > 0 ? 'btn-primary' : 'btn-soft'}
+              onClick={() => onNavigate({ view: 'word_bridge', track: 'chumash' })}
+            >
+              {newVocabCount > 0 ? 'לְגֶשֶׁר הַמִּלִּים (+28 🪙)' : 'חֲזָרָה עַל מִלִּים (+7 🪙)'}
             </button>
           </div>
 
           <div className="game-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.7rem' }}>
             <div>
-              <div className="pill-badge" style={{ background: '#DCFCE7', color: '#166534', marginBottom: '0.45rem' }}>
-                <Hammer size={14} aria-hidden="true" /> התנסחות ותחביר
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                <div className="pill-badge" style={{ background: '#DCFCE7', color: '#166534' }}>
+                  <Hammer size={14} aria-hidden="true" /> התנסחות ותחביר
+                </div>
+                <span
+                  className="pill-badge"
+                  style={
+                    newSentenceCount > 0
+                      ? { background: '#DCFCE7', color: '#166534', fontSize: '0.74rem', fontWeight: 800 }
+                      : { background: '#FEF3C7', color: '#92400E', fontSize: '0.74rem' }
+                  }
+                >
+                  {newSentenceCount > 0 ? 'חדש! ✨' : 'הושלם ✓ — לחזרה'}
+                </span>
               </div>
               <h3 style={{ fontSize: '1.12rem', marginBottom: '0.25rem' }}>בַּנַּאי הַמִּשְׁפָּטִים</h3>
               <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
                 בנה משפטים ישראליים ברורים עם מילות קישור.
               </p>
             </div>
-            <button type="button" className="btn-primary" onClick={() => onNavigate({ view: 'sentences' })}>
-              בְּנֵה מִשְׁפָּטִים (+28 🪙)
+            <button
+              type="button"
+              className={newSentenceCount > 0 ? 'btn-primary' : 'btn-soft'}
+              onClick={() => onNavigate({ view: 'sentences' })}
+            >
+              {newSentenceCount > 0 ? 'בְּנֵה מִשְׁפָּטִים (+28 🪙)' : 'חֲזָרָה עַל מִשְׁפָּטִים (+7 🪙)'}
             </button>
           </div>
 
           <div className="game-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.7rem' }}>
             <div>
-              <div className="pill-badge" style={{ background: '#E0F2FE', color: '#0369A1', marginBottom: '0.45rem' }}>
-                <BookOpen size={14} aria-hidden="true" /> הבנת הנקרא
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                <div className="pill-badge" style={{ background: '#E0F2FE', color: '#0369A1' }}>
+                  <BookOpen size={14} aria-hidden="true" /> הבנת הנקרא
+                </div>
+                <span
+                  className="pill-badge"
+                  style={
+                    newPassageCount > 0
+                      ? { background: '#DCFCE7', color: '#166534', fontSize: '0.74rem', fontWeight: 800 }
+                      : { background: '#FEF3C7', color: '#92400E', fontSize: '0.74rem' }
+                  }
+                >
+                  {newPassageCount > 0 ? 'חדש! ✨' : 'הושלם ✓ — לחזרה'}
+                </span>
               </div>
               <h3 style={{ fontSize: '1.12rem', marginBottom: '0.25rem' }}>סִפְרִיַּת הַסִּפּוּרִים</h3>
               <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
                 {PASSAGES_BANK.length} סיפורים מדורגים לכל השנה עם משפטים צבועים.
               </p>
             </div>
-            <button type="button" className="btn-primary" onClick={() => onNavigate({ view: 'comprehension', filter: 'all' })}>
-              פְּתַח סִפְרִיָּה (+30 🪙)
+            <button
+              type="button"
+              className={newPassageCount > 0 ? 'btn-primary' : 'btn-soft'}
+              onClick={() => onNavigate({ view: 'comprehension', filter: 'all' })}
+            >
+              {newPassageCount > 0 ? 'פְּתַח סִפְרִיָּה (+40 🪙)' : 'סִפּוּרִים לְחֲזָרָה (+10 🪙)'}
             </button>
           </div>
         </div>
@@ -651,83 +679,6 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
           })}
         </div>
       </details>
-
-      {/* Gate Challenge Dialog (Retry-First, No Premature Spoiling) */}
-      <dialog ref={gateDialogRef} closedby="any" aria-labelledby={gateTitleId}>
-        <div style={{ padding: '1.5rem' }}>
-          <h1 id={gateTitleId} style={{ fontSize: '1.35rem', color: 'var(--teal-dark)', marginBottom: '0.75rem' }}>
-            אתגר השער לתחנה {student.currentStation + 1}!
-          </h1>
-
-          {gateDone ? (
-            <div style={{ textAlign: 'center' }}>
-              <HoopoeMascot
-                mood="happy"
-                size={90}
-                message={`כָּל הַכָּבוֹד! סִיַּמְתָּ אֶת אֶתְגַּר הַשַּׁעַר (${gateFirstTryCount}/3 מִנִּסָּיוֹן רִאשׁוֹן)! הַשַּׁעַר הַבָּא נִפְתַּח לְפָנֶיךָ!`}
-              />
-              <button
-                type="button"
-                className="btn-primary"
-                style={{ marginTop: '1rem' }}
-                onClick={() => gateDialogRef.current?.close()}
-              >
-                חֲזֹר לַמַּפָּה
-              </button>
-            </div>
-          ) : (
-            <div>
-              <p style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: '1rem' }} className="nikud-text">
-                שאלה {gateStep + 1}/3: {gateQuestions[gateStep].q}
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                {gateQuestions[gateStep].opts.map((opt, idx) => {
-                  const isCorrect = idx === gateQuestions[gateStep].correct;
-                  const isWrongPicked = gateWrongOpts.includes(idx);
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={gateSolved || isWrongPicked}
-                      className="btn-soft nikud-text"
-                      onClick={() => handleGatePick(idx)}
-                      style={{
-                        justifyContent: 'space-between',
-                        padding: '0.85rem 1rem',
-                        fontSize: '1.08rem',
-                        borderColor: gateSolved && isCorrect ? '#16A34A' : isWrongPicked ? '#DC2626' : undefined,
-                        background: gateSolved && isCorrect ? '#DCFCE7' : isWrongPicked ? '#FEE2E2' : undefined,
-                        opacity: isWrongPicked && !gateSolved ? 0.65 : 1,
-                      }}
-                    >
-                      <span>{opt}</span>
-                      {gateSolved && isCorrect && <CheckCircle2 size={18} color="#16A34A" />}
-                      {isWrongPicked && !isCorrect && <XCircle size={18} color="#DC2626" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {gateRetryMsg && !gateSolved && (
-                <div className="anim-pop" style={{ marginTop: '0.9rem', padding: '0.85rem', borderRadius: 14, background: '#FFFBEB', border: '2px solid #FDE68A' }}>
-                  <HoopoeMascot mood="encouraging" size={50} message={gateRetryMsg} />
-                </div>
-              )}
-
-              {gateSolved && (
-                <div className="anim-pop" style={{ marginTop: '0.95rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', padding: '0.8rem', borderRadius: 14, background: '#DCFCE7', border: '2px solid #86EFAC' }}>
-                  <span style={{ fontWeight: 800, color: '#166534' }}>
-                    {getSuccessMessage(student.gender, !gateHadError)}
-                  </span>
-                  <button type="button" className="btn-primary" onClick={handleGateAdvance}>
-                    {gateStep + 1 < gateQuestions.length ? 'לַשְּׁאֵלָה הַבָּאָה ←' : 'פְּתַח אֶת הַשַּׁעַר! 🏆'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </dialog>
     </div>
   );
 };
