@@ -1,11 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookMarked, CheckCircle2, Volume2, XCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, BookMarked, CheckCircle2, XCircle } from 'lucide-react';
 import type { Classroom, CustomWordItem, ErrorCategory, ErrorEntry, StudentProfile, TeacherAssignment } from '../../types/models';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
 import { getScaffoldingPolicy } from '../../services/adaptiveEngine';
-import { playItemAudio, stopSpeech } from '../../services/speechEngine';
-import { InlineSpeedPicker } from '../InlineSpeedPicker';
+import { stopSpeech } from '../../services/speechEngine';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
@@ -48,6 +47,17 @@ function shuffle<T>(arr: T[]): T[] {
   return c;
 }
 
+function filterUpToStation<T extends { level: number }>(items: T[], station: number): T[] {
+  const eligible = items.filter((item) => item.level <= station);
+  if (eligible.length > 0) {
+    const atLevel = shuffle(eligible.filter((i) => i.level === station));
+    const belowLevel = shuffle(eligible.filter((i) => i.level < station));
+    return [...atLevel, ...belowLevel];
+  }
+  const minLevel = Math.min(...items.map((i) => i.level));
+  return shuffle(items.filter((i) => i.level === minLevel));
+}
+
 export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
   student,
   classroom: _classroom,
@@ -70,6 +80,12 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
 
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
+
   const cards = useMemo<UnifiedWordCard[]>(() => {
     if (assignment?.kind === 'custom_words' && assignment.customWords?.length) {
       return assignment.customWords.map((cw: CustomWordItem) => ({
@@ -87,11 +103,8 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     }
 
     if (track === 'chumash') {
-      const nearLevel = CHUMASH_VOCAB.filter(
-        (w) => Math.abs(w.level - student.currentStation) <= 2
-      );
-      const list = nearLevel.length >= 6 ? nearLevel : CHUMASH_VOCAB;
-      return shuffle(list).slice(0, 6).map((w) => ({
+      const list = filterUpToStation(CHUMASH_VOCAB, student.currentStation);
+      return list.slice(0, 6).map((w) => ({
         id: w.id,
         textNikud: w.textNikud,
         textPlain: w.textPlain,
@@ -107,7 +120,8 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     }
 
     if (track === 'false_gender') {
-      return shuffle(VOCAB_BANK.filter((v) => v.category === 'false_gender' || v.category === 'israeli_phrases'))
+      const pool = VOCAB_BANK.filter((v) => v.category === 'false_gender' || v.category === 'israeli_phrases');
+      return filterUpToStation(pool, student.currentStation)
         .slice(0, 6)
         .map((v) => ({
           id: v.id,
@@ -125,7 +139,8 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     }
 
     if (track === 'winter_holidays') {
-      return shuffle(VOCAB_BANK.filter((v) => v.category === 'winter_nature' || v.category === 'holidays'))
+      const pool = VOCAB_BANK.filter((v) => v.category === 'winter_nature' || v.category === 'holidays');
+      return filterUpToStation(pool, student.currentStation)
         .slice(0, 6)
         .map((v) => ({
           id: v.id,
@@ -141,7 +156,8 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         }));
     }
 
-    return shuffle(VOCAB_BANK.filter((v) => v.category === 'everyday' || v.category === 'school'))
+    const pool = VOCAB_BANK.filter((v) => v.category === 'everyday' || v.category === 'school');
+    return filterUpToStation(pool, student.currentStation)
       .slice(0, 6)
       .map((v) => ({
         id: v.id,
@@ -287,18 +303,6 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
               </span>
             )}
           </div>
-
-          <button
-            type="button"
-            className="btn-gold"
-            onClick={() =>
-              void playItemAudio(card.id, student.audioPrefs, card.speechText, card.customAudioDataUrl)
-            }
-          >
-            <Volume2 size={18} aria-hidden="true" />
-            הַשְׁמַע מִלָּה
-          </button>
-          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
 
         {card.meaningFr && (
@@ -399,17 +403,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
                   : 'נֶהְדָּר! מִלָּה חֲדָשָׁה שֶׁנִּשְׁמֶרֶת בְּאוֹצַר הַמִּלִּים שֶׁלְּךָ.')
               }
             />
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.8rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              {card.exampleNikud && !card.customAudioDataUrl && (
-                <button
-                  type="button"
-                  className="btn-soft"
-                  onClick={() => void playItemAudio(`${card.id}_ex`, student.audioPrefs, card.exampleNikud)}
-                >
-                  <Volume2 size={16} aria-hidden="true" />
-                  שמע את המשפט לדוגמה
-                </button>
-              )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.8rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <button type="button" className="btn-primary" onClick={handleNext}>
                 {index + 1 < cards.length ? 'לַמִּלָּה הַבָּאָה ←' : 'סַיֵּם וְקַבֵּל מַטְבְּעוֹת! 🪙'}
               </button>

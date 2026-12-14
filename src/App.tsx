@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BookOpen,
   BookOpenCheck,
@@ -6,6 +6,7 @@ import {
   LogOut,
   ShoppingBag,
   Sparkles,
+  Square,
   UserCog,
   Volume2,
 } from 'lucide-react';
@@ -40,7 +41,13 @@ import {
   updateStudent,
 } from './services/dataStore';
 import { getShelfItemsByTier, SHELF_TIER_META, type ShopItem } from './data/shopCatalog';
-import { playFrenchAudio, setLiveAudioSpeed, stopSpeech } from './services/speechEngine';
+import {
+  getSpeechPlaybackState,
+  playFrenchAudio,
+  setLiveAudioSpeed,
+  stopSpeech,
+  subscribeSpeechPlayback,
+} from './services/speechEngine';
 import { AUDIO_SPEED_EVENT } from './utils/audioSpeed';
 import { AuthScreen } from './components/AuthScreen';
 import { PlacementQuest } from './components/PlacementQuest';
@@ -157,6 +164,15 @@ export function App() {
 
   const exitDialogRef = useRef<HTMLDialogElement>(null);
   const intentionalExitRef = useRef(false);
+  const speechPlayback = useSyncExternalStore(
+    subscribeSpeechPlayback,
+    getSpeechPlaybackState,
+    getSpeechPlaybackState
+  );
+  const isExitFrPlaying =
+    speechPlayback.isPlaying &&
+    speechPlayback.lang === 'fr' &&
+    speechPlayback.activeKey === 'exit_confirm_fr';
 
   const activeStudent = db.students.find((s) => s.id === activeStudentId) || null;
   const activeTeacher = db.teachers.find((t) => t.id === activeTeacherId) || null;
@@ -991,6 +1007,7 @@ export function App() {
               initialPassageId={route.passageId}
               initialFilter={route.filter}
               assignment={route.assignment}
+              unlockAll={teacherUnlockedAll || teacherInspectorMode}
               onExit={() => navigateWithSave({ view: 'map' })}
               onFinishPassage={(res) =>
                 completeRoundAndCelebrate({
@@ -1120,10 +1137,21 @@ export function App() {
             <button
               type="button"
               className="btn-soft"
-              onClick={() => void playFrenchAudio('exit_confirm_fr', activeStudent.audioPrefs)}
+              style={{
+                background: isExitFrPlaying ? '#FEE2E2' : undefined,
+                borderColor: isExitFrPlaying ? '#F87171' : undefined,
+                color: isExitFrPlaying ? '#991B1B' : undefined,
+              }}
+              onClick={() => {
+                if (isExitFrPlaying) {
+                  stopSpeech();
+                } else {
+                  void playFrenchAudio('exit_confirm_fr', activeStudent.audioPrefs);
+                }
+              }}
             >
-              <Volume2 size={16} aria-hidden="true" />
-              🇫🇷 שמע הסבר יציאה בצרפתית
+              {isExitFrPlaying ? <Square size={15} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+              {isExitFrPlaying ? 'מנגן — לחץ לעצירה ⏹' : '🇫🇷 שמע הסבר יציאה בצרפתית 🔊'}
             </button>
           </div>
 
@@ -1131,7 +1159,10 @@ export function App() {
             <button
               type="button"
               className="btn-primary"
-              onClick={() => exitDialogRef.current?.close()}
+              onClick={() => {
+                stopSpeech();
+                exitDialogRef.current?.close();
+              }}
             >
               הִשָּׁאֵר וְהַמְשֵׁךְ לְתַרְגֵּל
             </button>

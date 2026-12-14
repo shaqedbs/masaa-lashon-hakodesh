@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,7 +7,6 @@ import {
   Lock,
   Sparkles,
   Star,
-  Volume2,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -23,7 +22,7 @@ import {
   RASHI_HEROES,
   type RashiEpisode,
 } from '../data/rashiSagaBank';
-import { playItemAudio, resolvePublicUrl, stopSpeech } from '../services/speechEngine';
+import { resolvePublicUrl, stopSpeech } from '../services/speechEngine';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../utils/retryFeedback';
 import { HoopoeMascot } from './HoopoeMascot';
 import { RashiSceneStage } from './RashiSceneStage';
@@ -73,6 +72,12 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
   const [challengeRetryMsg, setChallengeRetryMsg] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [statusMsg, setStatusMsg] = useState('');
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, [activeEpisode?.id, panelIdx, stagePhase, challengeIdx]);
 
   const completedEpisodes = student.storyProgress?.completedEpisodeIds || [];
   const collectedClues = student.storyProgress?.collectedClues || [];
@@ -226,15 +231,6 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                     <strong className="nikud-text" style={{ color: speaker.accentHex, fontSize: '1rem' }}>
                       {speaker.nameNikud}
                     </strong>
-                    <button
-                      type="button"
-                      className="btn-gold"
-                      style={{ padding: '0.28rem 0.72rem', fontSize: '0.82rem' }}
-                      onClick={() => void playItemAudio(`${activeEpisode.id}_p${panelIdx}`, student.audioPrefs, panel.bubbleNikud)}
-                    >
-                      <Volume2 size={14} aria-hidden="true" />
-                      הַשְׁמַע
-                    </button>
                   </div>
                   <p className="nikud-text" style={{ margin: '0 0 0.5rem', fontSize: '1.14rem', lineHeight: 1.6, color: '#0F172A' }}>
                     {panel.bubbleNikud}
@@ -908,15 +904,6 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                       >
                         <Sparkles size={16} aria-hidden="true" />
                         לַעֲלִילַת חֲבוּרַת רַשִׁ״י (12 פְּרָקִים)
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-soft"
-                        style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
-                        onClick={() => void playItemAudio(hero.id, student.audioPrefs, `${hero.nameNikud}. ${hero.mottoNikud}`)}
-                      >
-                        <Volume2 size={14} aria-hidden="true" />
-                        שמע הכרות עם הגיבור
                       </button>
                     </div>
                   ) : (

@@ -12,6 +12,7 @@ import {
   calculateFairEffortCoins,
   evaluatePlacementQuest,
   getScaffoldingPolicy,
+  isPassageUnlockedForStudent,
   updateStealthMastery,
 } from '../adaptiveEngine';
 import { DEFAULT_AUDIO_PREFS, DEFAULT_BOYS_AVATAR, hydrateDatabase, loadDatabase } from '../dataStore';
@@ -190,34 +191,106 @@ describe('Fair Effort Coins, Stealth Mastery, French Literacy & Ulpan Placement'
     expect(g('בחר משימה', 'בחרי משימה', 'male')).toBe('בחר משימה');
     expect(g('בחר משימה', 'בחרי משימה', 'female')).toBe('בחרי משימה');
   });
+  it('enforces level-gated story locking for regular students and unlocks all for teacher/test mode', () => {
+    const level1Passage = PASSAGES_BANK.find((p) => p.level === 1)!;
+    const level4Passage = PASSAGES_BANK.find((p) => p.level === 4)!;
+
+    expect(
+      isPassageUnlockedForStudent({
+        passageId: level1Passage.id,
+        passageLevel: level1Passage.level,
+        studentStation: 1,
+      })
+    ).toBe(true);
+
+    expect(
+      isPassageUnlockedForStudent({
+        passageId: level4Passage.id,
+        passageLevel: level4Passage.level,
+        studentStation: 1,
+      })
+    ).toBe(false);
+
+    expect(
+      isPassageUnlockedForStudent({
+        passageId: level4Passage.id,
+        passageLevel: level4Passage.level,
+        studentStation: 4,
+      })
+    ).toBe(true);
+
+    expect(
+      isPassageUnlockedForStudent({
+        passageId: level4Passage.id,
+        passageLevel: level4Passage.level,
+        studentStation: 1,
+        unlockAll: true,
+      })
+    ).toBe(true);
+  });
+
+  it('maps placement conservatively: level-1 decoding miss routes to Ulpan station 1, low comprehension never jumps to stations 4-6', () => {
+    const missedL1 = evaluatePlacementQuest({
+      answers: [
+        { axis: 'decoding', level: 1, correct: false },
+        { axis: 'decoding', level: 3, correct: true },
+        { axis: 'vocabulary', level: 1, correct: true },
+        { axis: 'comprehension', level: 2, correct: true },
+        { axis: 'expression', level: 2, correct: true },
+      ],
+      frenchLiteracy: 'spoken_only',
+      canReadHebrewBasic: true,
+    });
+    expect(missedL1.station).toBe(1);
+    expect(missedL1.inUlpan).toBe(true);
+
+    const lowComp = evaluatePlacementQuest({
+      answers: [
+        { axis: 'decoding', level: 1, correct: true },
+        { axis: 'decoding', level: 3, correct: true },
+        { axis: 'vocabulary', level: 1, correct: true },
+        { axis: 'vocabulary', level: 3, correct: true },
+        { axis: 'comprehension', level: 2, correct: false },
+        { axis: 'comprehension', level: 4, correct: false },
+        { axis: 'expression', level: 2, correct: true },
+        { axis: 'expression', level: 4, correct: true },
+      ],
+      frenchLiteracy: 'reads_french',
+      canReadHebrewBasic: true,
+    });
+    expect(lowComp.station).toBeLessThanOrEqual(2);
+  });
 });
 
 describe('Pre-generated Audio Manifest Completeness', () => {
-  it('has valid non-empty MP3 files for 100% of built-in curriculum, Ulpan items, passages, and French tracks', () => {
+  it('has valid (>1KB) MP3 files on disk for 100% of manifest entries: Hebrew in Ulpan only, French everywhere including all story glossaries', () => {
     const manifestPath = path.resolve(process.cwd(), 'public/audio/manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
-    const allItemIds = [
-      ...CHUMASH_VOCAB.map((x) => x.id),
-      ...VOCAB_BANK.map((x) => x.id),
-      ...READING_DETECTIVE_BANK.map((x) => x.id),
-      ...SENTENCE_BANK.map((x) => x.id),
+    const expectedUlpanHebrewIds = [
       ...ULPAN_ALEFBET.map((x) => x.id),
       ...ULPAN_NIKKUD_SYLLABLES.map((x) => x.id),
       ...ULPAN_SURVIVAL_SPOKEN.map((x) => x.id),
       ...ULPAN_MEANING_BRIDGE.map((x) => x.id),
-      ...RASHI_HEROES.map((h) => h.id),
     ];
 
-    for (const id of allItemIds) {
-      const rel = manifest.items[id];
+    // Hebrew audio is strictly restricted to Ulpan items only (no passages, no non-Ulpan games/comics)
+    expect(Object.keys(manifest.passages)).toHaveLength(0);
+    expect(Object.keys(manifest.items).sort()).toEqual([...expectedUlpanHebrewIds].sort());
+
+    for (const [id, rel] of Object.entries(manifest.items) as [string, string][]) {
       expect(rel, `Missing manifest audio for ${id}`).toBeTruthy();
       const abs = path.resolve(process.cwd(), 'public', rel.replace(/^\//, ''));
       expect(fs.existsSync(abs), `Missing MP3 file ${abs}`).toBe(true);
-      expect(fs.statSync(abs).size).toBeGreaterThan(800);
+      expect(fs.statSync(abs).size, `MP3 too small (${abs})`).toBeGreaterThan(1024);
     }
 
-    const expectedUlpanFrenchIds = [
+    const expectedFrenchIds = [
+      ...CHUMASH_VOCAB.map((x) => x.id),
+      ...VOCAB_BANK.map((x) => x.id),
+      ...READING_DETECTIVE_BANK.map((x) => x.id),
+      ...SENTENCE_BANK.map((x) => x.id),
+      ...SENTENCE_BANK.map((x) => `${x.id}_prompt`),
       ...ULPAN_ALEFBET.map((x) => x.id),
       ...ULPAN_NIKKUD_SYLLABLES.map((x) => x.id),
       ...ULPAN_SURVIVAL_SPOKEN.map((x) => x.id),
@@ -234,32 +307,29 @@ describe('Pre-generated Audio Manifest Completeness', () => {
       'pq_q7_fr',
       'pq_q8_fr',
       'exit_confirm_fr',
+      'fr_try_first_prompt',
     ];
-    for (const id of expectedUlpanFrenchIds) {
+    for (const id of expectedFrenchIds) {
       const rel = manifest.fr[id];
       expect(rel, `Missing French manifest audio for ${id}`).toBeTruthy();
-      const abs = path.resolve(process.cwd(), 'public', rel.replace(/^\//, ''));
-      expect(fs.existsSync(abs), `Missing French MP3 file ${abs}`).toBe(true);
-      expect(fs.statSync(abs).size).toBeGreaterThan(800);
     }
 
-    for (const frRel of Object.values(manifest.fr) as string[]) {
+    // Every passage glossary word must have clean French (no Hebrew letters) and a valid French MP3
+    for (const p of PASSAGES_BANK) {
+      expect(manifest.fr[`${p.id}_full`], `Missing French full story for ${p.id}`).toBeTruthy();
+      expect(p.glossary.length, `Missing glossary entries on ${p.id}`).toBeGreaterThanOrEqual(3);
+      p.glossary.forEach((g, gi) => {
+        expect(g.fr && g.fr.trim().length > 1, `Missing glossary French on ${p.id}_g${gi}`).toBe(true);
+        expect(/[\u0590-\u05FF]/.test(g.fr), `Hebrew chars leaked into French glossary ${p.id}_g${gi}`).toBe(false);
+        expect(manifest.fr[`${p.id}_g${gi}`], `Missing French glossary MP3 for ${p.id}_g${gi}`).toBeTruthy();
+      });
+    }
+
+    // Every single entry in manifest.fr must exist on disk and be > 1KB
+    for (const [id, frRel] of Object.entries(manifest.fr) as [string, string][]) {
       const abs = path.resolve(process.cwd(), 'public', frRel.replace(/^\//, ''));
-      expect(fs.existsSync(abs), `Missing French MP3 file ${abs}`).toBe(true);
-      expect(fs.statSync(abs).size).toBeGreaterThan(800);
-    }
-
-    for (const p of CORE_PASSAGES) {
-      const pUrls = manifest.passages[p.id];
-      expect(pUrls, `Missing passage audio for ${p.id}`).toBeTruthy();
-      expect(pUrls.length).toBe(p.paragraphsNikud.length);
-      for (const para of pUrls) {
-        for (const rel of para) {
-          const abs = path.resolve(process.cwd(), 'public', rel.replace(/^\//, ''));
-          expect(fs.existsSync(abs), `Missing passage MP3 ${abs}`).toBe(true);
-          expect(fs.statSync(abs).size).toBeGreaterThan(800);
-        }
-      }
+      expect(fs.existsSync(abs), `Missing French MP3 file ${abs} (${id})`).toBe(true);
+      expect(fs.statSync(abs).size, `French MP3 too small (${abs})`).toBeGreaterThan(1024);
     }
   });
 

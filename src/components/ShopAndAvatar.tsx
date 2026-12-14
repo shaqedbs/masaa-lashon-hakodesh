@@ -12,7 +12,7 @@ import {
   SHELF_TIER_META,
   type ShopItem,
 } from '../data/shopCatalog';
-import { playItemAudio, resolvePublicUrl } from '../services/speechEngine';
+import { resolvePublicUrl } from '../services/speechEngine';
 import { StudentLandscapeBanner } from './ToraniAvatar';
 
 interface ShopAndAvatarProps {
@@ -103,9 +103,6 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
       }
       if (isOwned(item)) {
         setActiveFactItem(item);
-        if (item.learningFactHe) {
-          void playItemAudio('', student.audioPrefs, item.learningFactHe);
-        }
         return;
       }
       if (student.effortCoins < item.cost) {
@@ -114,11 +111,8 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
       }
       onBuyItem(item);
       setActiveFactItem(item);
-      if (item.learningFactHe) {
-        void playItemAudio('', student.audioPrefs, item.learningFactHe);
-      }
       const addedVerb = item.grammaticalGender === 'f' ? 'נוספה' : 'נוסף';
-      setStatusMsg(`🎉 תתחדש! "${item.title}" ${addedVerb} למדף האישי שלך — לחץ על האוצר כדי לשמוע פנינת לשון!`);
+      setStatusMsg(`🎉 תתחדש! "${item.title}" ${addedVerb} למדף האישי שלך — לחץ על האוצר כדי לקרוא פנינת לשון!`);
       return;
     }
 
@@ -458,9 +452,6 @@ export const ShopAndAvatar: React.FC<ShopAndAvatarProps> = ({
                     onClick={() => {
                       if (!owned) return;
                       setActiveFactItem(item);
-                      if (item.learningFactHe) {
-                        void playItemAudio('', student.audioPrefs, item.learningFactHe);
-                      }
                     }}
                     style={{
                       background: owned ? '#FFFFFF' : 'rgba(255,255,255,0.52)',

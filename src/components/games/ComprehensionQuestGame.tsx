@@ -1,21 +1,26 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Eye,
+  Lock,
   Palette,
-  Pause,
   Sparkles,
+  Square,
   Volume2,
 } from 'lucide-react';
 import type { ErrorEntry, HolidayKey, StudentProfile, TeacherAssignment } from '../../types/models';
 import { PASSAGES_BANK, type ReadingPassage } from '../../data/passagesBank';
-import { getScaffoldingPolicy } from '../../services/adaptiveEngine';
-import { playItemAudio, playPassageAudio, stopSpeech } from '../../services/speechEngine';
-import { InlineSpeedPicker } from '../InlineSpeedPicker';
+import { getScaffoldingPolicy, isPassageUnlockedForStudent } from '../../services/adaptiveEngine';
+import {
+  getSpeechPlaybackState,
+  playFrenchAudio,
+  stopSpeech,
+  subscribeSpeechPlayback,
+} from '../../services/speechEngine';
 import { getActiveHolidayPrep } from '../../services/hebrewCalendar';
-import { splitSentences } from '../../utils/hebrewText';
+import { splitSentences, stripNikud } from '../../utils/hebrewText';
 import { buildLevelAdaptedTasks } from '../../utils/passageTasks';
 import {
   SENTENCE_PALETTE,
@@ -30,6 +35,7 @@ interface ComprehensionQuestGameProps {
   initialPassageId?: string;
   initialFilter?: 'all' | 'winter_nature' | 'holiday';
   assignment?: TeacherAssignment;
+  unlockAll?: boolean;
   onExit: () => void;
   onFinishPassage: (result: {
     passageId: string;
@@ -42,16 +48,87 @@ interface ComprehensionQuestGameProps {
 
 type PassageLibraryFilter = 'recommended' | 'holiday' | 'winter_nature' | 'kodesh_values' | 'all';
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderSentenceWithGlossary(
+  sentence: string,
+  glossary: ReadingPassage['glossary'],
+  activeGlossIdx: number | null,
+  onSelectGloss: (gi: number) => void
+): React.ReactNode {
+  if (!glossary.length) return sentence;
+
+  const candidates: { term: string; gi: number }[] = [];
+  glossary.forEach((g, gi) => {
+    const rawTerms = [g.nikud, g.word, stripNikud(g.word), stripNikud(g.nikud)]
+      .map((t) => t.replace(/\.{2,}|…/g, '').trim())
+      .filter((t) => t.length >= 2);
+    for (const term of new Set(rawTerms)) {
+      candidates.push({ term, gi });
+    }
+  });
+  candidates.sort((a, b) => b.term.length - a.term.length);
+  if (!candidates.length) return sentence;
+
+  const pattern = new RegExp(`(${candidates.map((c) => escapeRegExp(c.term)).join('|')})`, 'g');
+  const parts = sentence.split(pattern);
+  if (parts.length <= 1) return sentence;
+
+  const termToIdx = new Map<string, number>();
+  for (const c of candidates) {
+    if (!termToIdx.has(c.term)) termToIdx.set(c.term, c.gi);
+  }
+
+  return parts.map((part, i) => {
+    const gi = termToIdx.get(part);
+    if (gi === undefined) {
+      return <React.Fragment key={i}>{part}</React.Fragment>;
+    }
+    const isActive = activeGlossIdx === gi;
+    return (
+      <button
+        key={i}
+        type="button"
+        onClick={() => onSelectGloss(gi)}
+        title="לחץ לשמיעת פירוש בצרפתית"
+        style={{
+          display: 'inline',
+          padding: '0 2px',
+          margin: 0,
+          border: 'none',
+          borderBottom: '2px dotted #0284C7',
+          borderRadius: 4,
+          background: isActive ? '#E0F2FE' : 'transparent',
+          color: 'inherit',
+          font: 'inherit',
+          lineHeight: 'inherit',
+          cursor: 'pointer',
+        }}
+      >
+        {part}
+      </button>
+    );
+  });
+}
+
 export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
   student,
   initialPassageId,
   initialFilter = 'all',
   assignment,
+  unlockAll = false,
   onExit,
   onFinishPassage,
 }) => {
   const isQuiz = Boolean(assignment?.isQuiz);
   const policy = getScaffoldingPolicy(student, isQuiz);
+  const speechPlayback = useSyncExternalStore(
+    subscribeSpeechPlayback,
+    getSpeechPlaybackState,
+    getSpeechPlaybackState
+  );
 
   const [filter, setFilter] = useState<PassageLibraryFilter>(
     initialFilter === 'all' ? 'recommended' : initialFilter
@@ -62,8 +139,6 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
   const [peekNikud, setPeekNikud] = useState(policy.showNikudByDefault);
   const [colorReadingMode, setColorReadingMode] = useState(false);
   const [activeGlossIdx, setActiveGlossIdx] = useState<number | null>(null);
-  const [isNarrating, setIsNarrating] = useState(false);
-  const [spokenPos, setSpokenPos] = useState<{ pIdx: number; sIdx: number } | null>(null);
 
   const [qIndex, setQIndex] = useState(0);
   const [solved, setSolved] = useState(false);
@@ -77,10 +152,46 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
 
-  const activePassage: ReadingPassage | undefined = useMemo(
-    () => PASSAGES_BANK.find((p) => p.id === selectedPassageId),
-    [selectedPassageId]
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, [selectedPassageId, qIndex]);
+
+  const activeHolidayPassageId = useMemo(
+    () => getActiveHolidayPrep(new Date(), student.completedHolidays)?.passageId,
+    [student.completedHolidays]
   );
+
+  const checkPassageUnlocked = (p: ReadingPassage) =>
+    isPassageUnlockedForStudent({
+      passageId: p.id,
+      passageLevel: p.level,
+      studentStation: student.currentStation,
+      unlockAll,
+      assignedPassageId: assignment?.builtInPackId,
+      activeHolidayPassageId,
+    });
+
+  const activePassage: ReadingPassage | undefined = useMemo(() => {
+    const found = PASSAGES_BANK.find((p) => p.id === selectedPassageId);
+    if (!found) return undefined;
+    const allowed = isPassageUnlockedForStudent({
+      passageId: found.id,
+      passageLevel: found.level,
+      studentStation: student.currentStation,
+      unlockAll,
+      assignedPassageId: assignment?.builtInPackId,
+      activeHolidayPassageId,
+    });
+    return allowed ? found : undefined;
+  }, [
+    selectedPassageId,
+    student.currentStation,
+    unlockAll,
+    assignment?.builtInPackId,
+    activeHolidayPassageId,
+  ]);
 
   const levelPassages = useMemo(
     () => PASSAGES_BANK.filter((p) => p.level === student.currentStation),
@@ -92,35 +203,65 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
     [levelPassages, student.completedPassages]
   );
 
-  const activeHolidayPassageId = useMemo(
-    () => getActiveHolidayPrep(new Date(), student.completedHolidays)?.passageId,
-    [student.completedHolidays]
-  );
-
   const filteredPassages = useMemo(() => {
+    let list: ReadingPassage[];
     if (filter === 'recommended') {
-      const base =
-        levelPassages.length > 0
-          ? levelPassages
-          : PASSAGES_BANK.filter((p) => Math.abs(p.level - student.currentStation) <= 1);
-      // A currently-active holiday is always reachable, regardless of the student's level.
-      const holidayPassage = PASSAGES_BANK.find((p) => p.id === activeHolidayPassageId);
-      return holidayPassage && !base.some((p) => p.id === holidayPassage.id)
-        ? [holidayPassage, ...base]
-        : base;
+      const unlockedList = PASSAGES_BANK.filter((p) =>
+        isPassageUnlockedForStudent({
+          passageId: p.id,
+          passageLevel: p.level,
+          studentStation: student.currentStation,
+          unlockAll,
+          assignedPassageId: assignment?.builtInPackId,
+          activeHolidayPassageId,
+        })
+      );
+      list = unlockedList.length > 0 ? unlockedList : levelPassages;
+    } else {
+      list = PASSAGES_BANK.filter((p) => {
+        if (filter === 'all') return true;
+        if (filter === 'kodesh_values') {
+          return (
+            p.category === 'kodesh_values' ||
+            p.category === 'israeli_life' ||
+            p.category === 'science_general'
+          );
+        }
+        return p.category === filter;
+      });
     }
-    return PASSAGES_BANK.filter((p) => {
-      if (filter === 'all') return true;
-      if (filter === 'kodesh_values') {
-        return (
-          p.category === 'kodesh_values' ||
-          p.category === 'israeli_life' ||
-          p.category === 'science_general'
-        );
-      }
-      return p.category === filter;
+
+    return [...list].sort((a, b) => {
+      const aUnlocked = isPassageUnlockedForStudent({
+        passageId: a.id,
+        passageLevel: a.level,
+        studentStation: student.currentStation,
+        unlockAll,
+        assignedPassageId: assignment?.builtInPackId,
+        activeHolidayPassageId,
+      });
+      const bUnlocked = isPassageUnlockedForStudent({
+        passageId: b.id,
+        passageLevel: b.level,
+        studentStation: student.currentStation,
+        unlockAll,
+        assignedPassageId: assignment?.builtInPackId,
+        activeHolidayPassageId,
+      });
+      if (aUnlocked !== bUnlocked) return aUnlocked ? -1 : 1;
+      const aRec = a.level === student.currentStation;
+      const bRec = b.level === student.currentStation;
+      if (aRec !== bRec) return aRec ? -1 : 1;
+      return a.level - b.level;
     });
-  }, [filter, levelPassages, student.currentStation, activeHolidayPassageId]);
+  }, [
+    filter,
+    levelPassages,
+    student.currentStation,
+    unlockAll,
+    assignment?.builtInPackId,
+    activeHolidayPassageId,
+  ]);
 
   const questions = useMemo(
     () => (activePassage ? buildLevelAdaptedTasks(activePassage, student.currentStation) : []),
@@ -137,13 +278,13 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
   };
 
   const openPassage = (pId: string) => {
+    const target = PASSAGES_BANK.find((p) => p.id === pId);
+    if (!target || !checkPassageUnlocked(target)) return;
     stopSpeech();
     setSelectedPassageId(pId);
     setPeekNikud(policy.showNikudByDefault);
     setColorReadingMode(false);
     setActiveGlossIdx(null);
-    setIsNarrating(false);
-    setSpokenPos(null);
     setQIndex(0);
     resetQuestionState();
     setFirstTryScore(0);
@@ -187,7 +328,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           {(
             [
-              { id: 'recommended', label: '⭐ מומלץ לי' },
+              { id: 'recommended', label: '⭐ פתוח לי עכשיו' },
               { id: 'holiday', label: '🕯️ חגים' },
               { id: 'kodesh_values', label: '📖 ערכים, יציאת מצרים ויומיום' },
               { id: 'all', label: `🌟 הכל (${PASSAGES_BANK.length})` },
@@ -215,6 +356,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
           {filteredPassages.map((p) => {
             const isDone = student.completedPassages.includes(p.id);
             const recommended = p.level === student.currentStation;
+            const unlocked = checkPassageUnlocked(p);
             return (
               <div
                 key={p.id}
@@ -224,6 +366,13 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   gap: '0.7rem',
+                  opacity: unlocked ? 1 : 0.68,
+                  background: unlocked ? undefined : '#F8FAFC',
+                  borderColor: unlocked
+                    ? recommended
+                      ? '#10B981'
+                      : undefined
+                    : '#CBD5E1',
                 }}
               >
                 <div>
@@ -236,16 +385,30 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                       marginBottom: '0.4rem',
                     }}
                   >
-                    <span
-                      className="pill-badge"
-                      style={{
-                        background: recommended ? '#DCFCE7' : '#F1F5F9',
-                        color: recommended ? '#166534' : '#475569',
-                        fontSize: '0.75rem',
-                      }}
-                    >
-                      {recommended ? '⭐ מומלץ בשבילך' : '📖 סיפור לקריאה'}
-                    </span>
+                    {unlocked ? (
+                      <span
+                        className="pill-badge"
+                        style={{
+                          background: recommended ? '#DCFCE7' : '#F1F5F9',
+                          color: recommended ? '#166534' : '#475569',
+                          fontSize: '0.75rem',
+                        }}
+                      >
+                        {recommended ? '⭐ מומלץ לרמה שלך' : '📖 סיפור לקריאה'}
+                      </span>
+                    ) : (
+                      <span
+                        className="pill-badge"
+                        style={{
+                          background: '#E2E8F0',
+                          color: '#475569',
+                          fontSize: '0.75rem',
+                        }}
+                      >
+                        <Lock size={12} aria-hidden="true" />
+                        ייפתח בתחנה {p.level}
+                      </span>
+                    )}
                     {isDone && (
                       <span
                         className="pill-badge"
@@ -255,17 +418,36 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                       </span>
                     )}
                   </div>
-                  <h3 className="nikud-text" style={{ fontSize: '1.18rem', color: 'var(--teal-dark)' }}>
+                  <h3
+                    className="nikud-text"
+                    style={{
+                      fontSize: '1.18rem',
+                      color: unlocked ? 'var(--teal-dark)' : '#64748B',
+                    }}
+                  >
                     {policy.showNikudByDefault ? p.titleNikud : p.titlePlain}
                   </h3>
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.87rem', color: 'var(--text-muted)' }}>
                     {p.subtitleHe}
                   </p>
                 </div>
-                <button type="button" className="btn-primary" onClick={() => openPassage(p.id)}>
-                  <BookOpen size={17} aria-hidden="true" />
-                  קְרָא וּפְתֹר מְשִׂימוֹת
-                </button>
+                {unlocked ? (
+                  <button type="button" className="btn-primary" onClick={() => openPassage(p.id)}>
+                    <BookOpen size={17} aria-hidden="true" />
+                    קְרָא וּפְתֹר מְשִׂימוֹת
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-soft"
+                    disabled
+                    aria-disabled="true"
+                    style={{ opacity: 0.85, cursor: 'not-allowed', color: '#64748B' }}
+                  >
+                    <Lock size={16} aria-hidden="true" />
+                    ייפתח בתחנה {p.level}
+                  </button>
+                )}
               </div>
             );
           })}
@@ -281,22 +463,20 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
   const paragraphSentenceLists = displayParagraphs.map((para) => splitSentences(para));
   const useColoredSentences = currentQ?.type === 'proof' || colorReadingMode;
 
-  const toggleNarration = () => {
-    if (isNarrating) {
+  const handleToggleGlossaryFrench = (gi: number) => {
+    const gloss = activePassage.glossary[gi];
+    if (!gloss) return;
+    setActiveGlossIdx(gi);
+    if (isQuiz) return;
+    const frKey = `${activePassage.id}_g${gi}`;
+    const isThisPlaying =
+      speechPlayback.isPlaying &&
+      speechPlayback.lang === 'fr' &&
+      speechPlayback.activeKey === frKey;
+    if (isThisPlaying) {
       stopSpeech();
-      setIsNarrating(false);
-      setSpokenPos(null);
     } else {
-      setIsNarrating(true);
-      void playPassageAudio(
-        activePassage.id,
-        student.audioPrefs,
-        (pos) => {
-          setSpokenPos(pos);
-          if (!pos) setIsNarrating(false);
-        },
-        activePassage.paragraphsNikud
-      );
+      void playFrenchAudio(frKey, student.audioPrefs, gloss.fr);
     }
   };
 
@@ -371,11 +551,11 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
   };
 
   const handleNextQuestion = () => {
+    stopSpeech();
     if (qIndex + 1 < questions.length) {
       setQIndex(qIndex + 1);
       resetQuestionState();
     } else {
-      stopSpeech();
       const acc = questions.length > 0 ? Math.round((firstTryScore / questions.length) * 100) : 100;
       onFinishPassage({
         passageId: activePassage.id,
@@ -428,11 +608,6 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
             <Palette size={16} aria-hidden="true" />
             צביעת משפטים
           </button>
-          <button type="button" className="btn-gold" onClick={toggleNarration}>
-            {isNarrating ? <Pause size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
-            {isNarrating ? 'עֲצֹר הַקְרָאָה' : 'הַקְרֵא סִפּוּר'}
-          </button>
-          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
       </div>
 
@@ -508,7 +683,6 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                     const globalIdx = sentOffset + sIdx;
                     const token = SENTENCE_PALETTE[globalIdx % SENTENCE_PALETTE.length];
                     const key = `${pIdx}-${sIdx}`;
-                    const isSpoken = spokenPos?.pIdx === pIdx && spokenPos?.sIdx === sIdx;
                     const isWrongSentence =
                       currentQ?.type === 'proof' && wrongSentences.includes(key);
                     const isSolvedProofTarget =
@@ -525,9 +699,6 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                     } else if (isWrongSentence) {
                       bg = '#FEE2E2';
                       borderColor = '#FCA5A5';
-                    } else if (isSpoken) {
-                      bg = '#FEF08A';
-                      borderColor = '#EAB308';
                     } else if (useColoredSentences) {
                       bg = token.bg;
                       borderColor = token.border;
@@ -535,7 +706,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
 
                     const commonStyle: React.CSSProperties = {
                       background: bg,
-                      border: useColoredSentences || isSolvedProofTarget || isWrongSentence || isSpoken
+                      border: useColoredSentences || isSolvedProofTarget || isWrongSentence
                         ? `1.5px solid ${borderColor}`
                         : '1.5px solid transparent',
                       borderRadius: 10,
@@ -610,7 +781,14 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
                             {globalIdx + 1}
                           </span>
                         )}
-                        {sent}{' '}
+                        {!isQuiz
+                          ? renderSentenceWithGlossary(
+                              sent,
+                              activePassage.glossary,
+                              activeGlossIdx,
+                              handleToggleGlossaryFrench
+                            )
+                          : sent}{' '}
                       </span>
                     );
                   })}
@@ -619,88 +797,132 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
             })}
           </div>
 
-          {/* Collapsible Word Glossary (reduces visual clutter) */}
-          <details
-            style={{
-              marginTop: '1.2rem',
-              paddingTop: '0.85rem',
-              borderTop: '1.5px dashed var(--border-subtle)',
-            }}
-          >
-            <summary
+          {/* Always-visible Story Glossary with French TTS per difficult word */}
+          {activePassage.glossary.length > 0 && (
+            <section
+              aria-label="מילון מילים קשות בקטע"
               style={{
-                cursor: 'pointer',
-                fontWeight: 800,
-                fontSize: '0.94rem',
-                color: 'var(--teal-dark)',
-                paddingBlock: '0.25rem',
+                marginTop: '1.25rem',
+                padding: '0.9rem 1rem',
+                borderRadius: 16,
+                background: '#F8FAFC',
+                border: '1.5px solid #BAE6FD',
               }}
             >
-              📖 מילון מילים חשובות מהקטע ({activePassage.glossary.length}) — הקש לפתיחה
-            </summary>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '0.65rem' }}>
-              {activePassage.glossary.map((gloss, gi) => (
-                <button
-                  key={gloss.word}
-                  type="button"
-                  onClick={() => {
-                    setActiveGlossIdx(gi);
-                    void playItemAudio(`${activePassage.id}_g${gi}`, student.audioPrefs, gloss.nikud);
-                  }}
-                  className="nikud-text"
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: 10,
-                    border:
-                      activeGlossIdx === gi
-                        ? '2px solid var(--teal-primary)'
-                        : '1.5px solid var(--border-subtle)',
-                    background: activeGlossIdx === gi ? 'var(--teal-soft)' : '#FFFBEB',
-                    fontWeight: 700,
-                    fontSize: '1rem',
-                  }}
-                >
-                  🔊 {peekNikud ? gloss.nikud : gloss.word}
-                </button>
-              ))}
-            </div>
-            {activeGlossIdx !== null && activePassage.glossary[activeGlossIdx] && (
               <div
-                className="anim-pop"
                 style={{
-                  marginTop: '0.6rem',
-                  background: '#F8FAFC',
-                  borderRadius: 12,
-                  padding: '0.7rem 0.9rem',
-                  fontSize: '0.94rem',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.45rem',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.4rem',
+                  marginBottom: '0.65rem',
                 }}
               >
-                <div>
-                  <strong>{activePassage.glossary[activeGlossIdx].nikud}:</strong>{' '}
-                  {activePassage.glossary[activeGlossIdx].he}
-                  {activePassage.glossary[activeGlossIdx].root && (
-                    <span style={{ color: 'var(--text-soft)', marginRight: 8 }}>
-                      • שורש: {activePassage.glossary[activeGlossIdx].root}
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <FrenchSupportPill
-                    key={`gl-${activePassage.id}-${activeGlossIdx}`}
-                    student={student}
-                    frKey={`${activePassage.id}_g${activeGlossIdx}`}
-                    writtenFr={activePassage.glossary[activeGlossIdx].fr}
-                    isQuiz={isQuiz}
-                    label="פירוש בצרפתית"
-                    compact
-                  />
-                </div>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontWeight: 800,
+                    fontSize: '0.96rem',
+                    color: 'var(--teal-dark)',
+                  }}
+                >
+                  📖 מילון מילים קשות בקטע ({activePassage.glossary.length})
+                </h2>
+                {!isQuiz && (
+                  <span style={{ fontSize: '0.78rem', color: '#0369A1', fontWeight: 600 }}>
+                    לחץ על 🔊 FR לשמיעת הפירוש בצרפתית
+                  </span>
+                )}
               </div>
-            )}
-          </details>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {activePassage.glossary.map((gloss, gi) => {
+                  const frKey = `${activePassage.id}_g${gi}`;
+                  const isPlayingThis =
+                    speechPlayback.isPlaying &&
+                    speechPlayback.lang === 'fr' &&
+                    speechPlayback.activeKey === frKey;
+                  const isHighlighted = activeGlossIdx === gi || isPlayingThis;
+                  return (
+                    <div
+                      key={`${gloss.word}-${gi}`}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: 12,
+                        background: isHighlighted ? '#E0F2FE' : '#FFFFFF',
+                        border: isHighlighted
+                          ? '1.5px solid #0284C7'
+                          : '1.5px solid var(--border-subtle)',
+                        transition: 'background-color 0.2s ease, border-color 0.2s ease',
+                      }}
+                    >
+                      <div style={{ flex: '1 1 200px', fontSize: '0.94rem', lineHeight: 1.45 }}>
+                        <strong className="nikud-text" style={{ color: 'var(--teal-dark)', fontSize: '1.02rem' }}>
+                          {peekNikud ? gloss.nikud : stripNikud(gloss.word)}
+                        </strong>
+                        <span style={{ color: '#334155' }}> — {gloss.he}</span>
+                        {gloss.root && (
+                          <span style={{ color: 'var(--text-soft)', marginRight: 8, fontSize: '0.84rem' }}>
+                            (שורש: {gloss.root})
+                          </span>
+                        )}
+                        {!isQuiz && student.frenchLiteracy === 'reads_french' && gloss.fr && (
+                          <div dir="ltr" style={{ fontSize: '0.86rem', color: '#0369A1', fontWeight: 600, marginTop: '0.15rem' }}>
+                            🇫🇷 {gloss.fr}
+                          </div>
+                        )}
+                      </div>
+
+                      {!isQuiz && gloss.fr && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleGlossaryFrench(gi)}
+                          aria-label={
+                            isPlayingThis
+                              ? `עצור השמעה בצרפתית למילה ${stripNikud(gloss.word)}`
+                              : `השמע פירוש בצרפתית למילה ${stripNikud(gloss.word)}`
+                          }
+                          style={{
+                            minBlockSize: 34,
+                            padding: '0.3rem 0.7rem',
+                            borderRadius: 10,
+                            border: isPlayingThis ? '1.5px solid #DC2626' : '1.5px solid #0284C7',
+                            background: isPlayingThis ? '#FEE2E2' : '#F0F9FF',
+                            color: isPlayingThis ? '#991B1B' : '#0369A1',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            fontWeight: 800,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {isPlayingThis ? (
+                            <>
+                              <Square size={13} aria-hidden="true" />
+                              <span>עצור ⏹</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 size={14} aria-hidden="true" />
+                              <span>🔊 FR</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </article>
 
         {/* Right/Left Interactive Missions Panel */}

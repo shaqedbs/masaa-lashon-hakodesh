@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
-import { Volume2, Sparkles, ArrowLeft } from 'lucide-react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { Volume2, Square, Sparkles, ArrowLeft } from 'lucide-react';
 import type { FrenchLiteracy, MasteryAxes, StationNumber, StudentProfile, UlpanStage } from '../types/models';
 import { evaluatePlacementQuest } from '../services/adaptiveEngine';
-import { playFrenchAudio } from '../services/speechEngine';
+import {
+  getSpeechPlaybackState,
+  playFrenchAudio,
+  stopSpeech,
+  subscribeSpeechPlayback,
+} from '../services/speechEngine';
 import { STATION_META } from '../data/i18nGender';
 import { HoopoeMascot } from './HoopoeMascot';
 
@@ -122,8 +127,32 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
   const [answers, setAnswers] = useState<{ axis: keyof MasteryAxes; level: number; correct: boolean }[]>([]);
   const [finishedResult, setFinishedResult] = useState<ReturnType<typeof evaluatePlacementQuest> | null>(null);
 
+  const speechPlayback = useSyncExternalStore(
+    subscribeSpeechPlayback,
+    getSpeechPlaybackState,
+    getSpeechPlaybackState
+  );
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, [phase, step]);
+
+  const isFrKeyPlaying = (key: string) =>
+    speechPlayback.isPlaying && speechPlayback.lang === 'fr' && speechPlayback.activeKey === key;
+
+  const toggleFrenchKey = (key: string, fallbackText?: string) => {
+    if (isFrKeyPlaying(key)) {
+      stopSpeech();
+    } else {
+      void playFrenchAudio(key, student.audioPrefs, fallbackText);
+    }
+  };
+
   // Phase 0: Check whether student READS French or only understands SPOKEN French
   if (phase === 'french_check') {
+    const playingIntro = isFrKeyPlaying('pq_intro_fr');
     return (
       <div style={{ maxWidth: 700, marginInline: 'auto', padding: '1.5rem 1rem' }}>
         <div className="game-card" style={{ marginBottom: '1rem' }}>
@@ -142,9 +171,15 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
             <button
               type="button"
               className="btn-soft"
-              onClick={() => void playFrenchAudio('pq_intro_fr', student.audioPrefs)}
+              style={{
+                background: playingIntro ? '#FEE2E2' : undefined,
+                borderColor: playingIntro ? '#F87171' : undefined,
+                color: playingIntro ? '#991B1B' : undefined,
+              }}
+              onClick={() => toggleFrenchKey('pq_intro_fr')}
             >
-              <Volume2 size={16} /> 🇫🇷 שמע שאלה בצרפתית
+              {playingIntro ? <Square size={14} /> : <Volume2 size={16} />}
+              {playingIntro ? 'מנגן — לחץ לעצירה ⏹' : '🇫🇷 שמע שאלה בצרפתית 🔊'}
             </button>
           </div>
 
@@ -196,6 +231,7 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
   // Phase 1: Check basic Hebrew reading WITHOUT reading the answer aloud!
   if (phase === 'hebrew_basic') {
     const basicQuestionFr = 'Lis les trois mots écrits en hébreu et choisis celui qui correspond à l’image de la maison.';
+    const playingBasic = isFrKeyPlaying('pq_basic_fr');
     return (
       <div style={{ maxWidth: 700, marginInline: 'auto', padding: '1.5rem 1rem' }}>
         <div className="game-card" style={{ marginBottom: '1rem' }}>
@@ -214,9 +250,15 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
             <button
               type="button"
               className="btn-soft"
-              onClick={() => void playFrenchAudio('pq_basic_fr', student.audioPrefs, basicQuestionFr)}
+              style={{
+                background: playingBasic ? '#FEE2E2' : undefined,
+                borderColor: playingBasic ? '#F87171' : undefined,
+                color: playingBasic ? '#991B1B' : undefined,
+              }}
+              onClick={() => toggleFrenchKey('pq_basic_fr', basicQuestionFr)}
             >
-              <Volume2 size={16} /> 🇫🇷 שמע הסבר לשאלה בצרפתית
+              {playingBasic ? <Square size={14} /> : <Volume2 size={16} />}
+              {playingBasic ? 'מנגן — לחץ לעצירה ⏹' : '🇫🇷 שמע הסבר לשאלה בצרפתית 🔊'}
             </button>
           </div>
 
@@ -362,10 +404,19 @@ export const PlacementQuest: React.FC<PlacementQuestProps> = ({ student, onCompl
             <button
               type="button"
               className="btn-soft"
-              style={{ padding: '0.3rem 0.7rem', fontSize: '0.84rem' }}
-              onClick={() => void playFrenchAudio(q.frQuestionKey, student.audioPrefs, q.questionFr)}
+              style={{
+                padding: '0.3rem 0.7rem',
+                fontSize: '0.84rem',
+                background: isFrKeyPlaying(q.frQuestionKey) ? '#FEE2E2' : undefined,
+                borderColor: isFrKeyPlaying(q.frQuestionKey) ? '#F87171' : undefined,
+                color: isFrKeyPlaying(q.frQuestionKey) ? '#991B1B' : undefined,
+              }}
+              onClick={() => toggleFrenchKey(q.frQuestionKey, q.questionFr)}
             >
-              <Volume2 size={15} /> 🇫🇷 שמע הסבר לשאלה בצרפתית
+              {isFrKeyPlaying(q.frQuestionKey) ? <Square size={14} /> : <Volume2 size={15} />}
+              {isFrKeyPlaying(q.frQuestionKey)
+                ? 'מנגן — לחץ לעצירה ⏹'
+                : '🇫🇷 שמע הסבר לשאלה בצרפתית 🔊'}
             </button>
           </div>
         </div>

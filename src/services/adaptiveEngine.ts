@@ -118,7 +118,28 @@ export function isReadyForGateChallenge(student: StudentProfile): boolean {
 }
 
 /**
- * מחשב פרופיל התחלתי + קריאת צרפתית + שיוך אולפן מתוך משימת הגילוי
+ * נעילה מדורגת של סיפורים לפי תחנת התלמיד:
+ * - במצב מורה / בדיקה (`unlockAll`) או במשימת מורה ייעודית או בחג פעיל — הסיפור פתוח.
+ * - לתלמיד רגיל — נפתחים רק סיפורים ברמה `passageLevel <= student.currentStation`.
+ */
+export function isPassageUnlockedForStudent(params: {
+  passageId: string;
+  passageLevel: number;
+  studentStation: StationNumber;
+  unlockAll?: boolean;
+  assignedPassageId?: string;
+  activeHolidayPassageId?: string;
+}): boolean {
+  if (params.unlockAll) return true;
+  if (params.assignedPassageId && params.assignedPassageId === params.passageId) return true;
+  if (params.activeHolidayPassageId && params.activeHolidayPassageId === params.passageId) {
+    return true;
+  }
+  return params.passageLevel <= params.studentStation;
+}
+
+/**
+ * מחשב פרופיל התחלתי + קריאת צרפתית + שיוך אולפן מתוך משימת הגילוי (במיפוי שמרני ומדויק)
  */
 export function evaluatePlacementQuest(params: {
   answers: { axis: keyof MasteryAxes; level: number; correct: boolean }[];
@@ -150,22 +171,38 @@ export function evaluatePlacementQuest(params: {
   };
 
   for (const axis of axes) {
-    const group = params.answers.filter((a) => a.axis === axis);
+    const group = params.answers
+      .filter((a) => a.axis === axis)
+      .sort((a, b) => a.level - b.level);
     if (group.length === 0) continue;
     let score = 1.2;
+    let missedFoundation = false;
     for (const item of group) {
       if (item.correct) {
-        score = Math.max(score, item.level + 0.5);
+        if (missedFoundation) {
+          score = Math.max(score, Math.min(2.0, item.level - 0.5));
+        } else {
+          score = Math.max(score, item.level + 0.2);
+        }
       } else {
-        score = Math.max(1.1, Math.min(score, item.level - 0.3));
+        if (item.level <= 2) missedFoundation = true;
+        score = Math.max(1.0, Math.min(score, item.level - 0.3));
       }
     }
     result[axis] = Math.max(1.0, Math.min(5.5, Math.round(score * 10) / 10));
   }
 
+  const missedLevel1Decoding = params.answers.some(
+    (a) => a.axis === 'decoding' && a.level === 1 && !a.correct
+  );
+
   let ulpanStage: UlpanStage = 'none';
   let inUlpan = false;
-  if (result.decoding >= 2.5 && result.vocabulary <= 1.9 && result.comprehension <= 1.9) {
+  if (missedLevel1Decoding) {
+    ulpanStage =
+      result.vocabulary <= 1.8 && result.comprehension <= 1.8 ? 'pre_reader' : 'developing_olim';
+    inUlpan = true;
+  } else if (result.decoding >= 2.5 && result.vocabulary <= 1.9 && result.comprehension <= 1.9) {
     ulpanStage = 'technical_reader';
     inUlpan = true;
   } else if (averageMastery(result) < 2.2) {
@@ -173,9 +210,18 @@ export function evaluatePlacementQuest(params: {
     inUlpan = true;
   }
 
+  let station: StationNumber = masteryToStation(result);
+  if (missedLevel1Decoding) {
+    station = 1;
+  } else if (result.comprehension < 2.2) {
+    station = Math.min(station, 2) as StationNumber;
+  } else if (result.comprehension < 3.2) {
+    station = Math.min(station, 3) as StationNumber;
+  }
+
   return {
     mastery: result,
-    station: masteryToStation(result),
+    station,
     frenchLiteracy: params.frenchLiteracy,
     ulpanStage,
     inUlpan,

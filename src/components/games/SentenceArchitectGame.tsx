@@ -1,9 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Lightbulb, RotateCcw, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CheckCircle2, Lightbulb, RotateCcw } from 'lucide-react';
 import type { ErrorEntry, StudentProfile } from '../../types/models';
 import { SENTENCE_BANK } from '../../data/sentenceBank';
-import { playItemAudio, stopSpeech } from '../../services/speechEngine';
-import { InlineSpeedPicker } from '../InlineSpeedPicker';
+import { stopSpeech } from '../../services/speechEngine';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
@@ -35,8 +34,11 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
   onFinishRound,
 }) => {
   const roundItems = useMemo(() => {
-    const filtered = SENTENCE_BANK.filter((s) => Math.abs(s.level - student.currentStation) <= 2);
-    return (filtered.length >= 5 ? filtered : SENTENCE_BANK).slice(0, 5);
+    const eligible = SENTENCE_BANK.filter((s) => s.level <= student.currentStation);
+    const atLevel = shuffle(eligible.filter((s) => s.level === student.currentStation));
+    const belowLevel = shuffle(eligible.filter((s) => s.level < student.currentStation));
+    const prioritized = [...atLevel, ...belowLevel];
+    return (prioritized.length > 0 ? prioritized : SENTENCE_BANK.slice(0, 3)).slice(0, 5);
   }, [student.currentStation]);
 
   const [index, setIndex] = useState(0);
@@ -50,6 +52,12 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
   const [mistakes, setMistakes] = useState<
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
 
   const item = roundItems[index];
 
@@ -80,9 +88,6 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
       setRetryBanner(null);
       if (!hadError) {
         setFirstTryScore((c) => c + 1);
-      }
-      if (!student.audioPrefs.quietMode) {
-        void playItemAudio(item.id, student.audioPrefs, item.speechText);
       }
       return;
     }
@@ -154,15 +159,6 @@ export const SentenceArchitectGame: React.FC<SentenceArchitectGameProps> = ({
               compact
             />
           </div>
-          <button
-            type="button"
-            className="btn-gold"
-            onClick={() => void playItemAudio(item.id, student.audioPrefs, item.speechText)}
-          >
-            <Volume2 size={18} aria-hidden="true" />
-            שמע משפט מטרה
-          </button>
-          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
 
         {/* Construction Zone */}

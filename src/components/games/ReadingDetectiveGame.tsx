@@ -1,9 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Volume2, XCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CheckCircle2, XCircle } from 'lucide-react';
 import type { ErrorEntry, StudentProfile } from '../../types/models';
 import { READING_DETECTIVE_BANK, type ReadingDetectiveItem } from '../../data/readingDetectiveBank';
-import { playItemAudio, stopSpeech } from '../../services/speechEngine';
-import { InlineSpeedPicker } from '../InlineSpeedPicker';
+import { stopSpeech } from '../../services/speechEngine';
 import { getEncouragingRetryMessage, getSuccessMessage } from '../../utils/retryFeedback';
 import { HoopoeMascot } from '../HoopoeMascot';
 import { FrenchSupportPill } from '../FrenchSupportPill';
@@ -35,11 +34,18 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
   onFinishRound,
 }) => {
   const roundItems = useMemo(() => {
-    const nearLevel = READING_DETECTIVE_BANK.filter(
-      (item) => Math.abs(item.level - student.currentStation) <= 2
+    const eligible = READING_DETECTIVE_BANK.filter(
+      (item) => item.level <= student.currentStation
     );
-    const pool = nearLevel.length >= 6 ? nearLevel : READING_DETECTIVE_BANK;
-    return shuffle(pool).slice(0, 6);
+    const currentLevelItems = shuffle(
+      eligible.filter((item) => item.level === student.currentStation)
+    );
+    const lowerLevelItems = shuffle(
+      eligible.filter((item) => item.level < student.currentStation)
+    );
+    const prioritized = [...currentLevelItems, ...lowerLevelItems];
+    const pool = prioritized.length > 0 ? prioritized : READING_DETECTIVE_BANK.slice(0, 5);
+    return pool.slice(0, 6);
   }, [student.currentStation]);
 
   const [index, setIndex] = useState(0);
@@ -52,6 +58,12 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
   const [mistakes, setMistakes] = useState<
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
 
   const item: ReadingDetectiveItem = roundItems[index];
 
@@ -68,9 +80,6 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
       setRetryBanner(null);
       if (!hadError) {
         setFirstTryScore((c) => c + 1);
-      }
-      if (!student.audioPrefs.quietMode) {
-        void playItemAudio(`${item.id}_sent`, student.audioPrefs);
       }
       return;
     }
@@ -155,8 +164,8 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-            <h2 style={{ fontSize: '1.25rem', color: 'var(--teal-dark)' }}>
-              הַאֲזֵן לַמִּלָּה וּבְחַר אֶת הַכְּתִיב הַמְּדֻיָּק:
+            <h2 className="nikud-text" style={{ fontSize: '1.25rem', color: 'var(--teal-dark)' }}>
+              קְרָא וּבְחַר אֶת הַמִּלָּה הַמְּדֻיֶּקֶת לְהַשְׁלָמַת הַמִּשְׁפָּט:
             </h2>
             <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--text-muted)' }}>
               {item.meaningHe}
@@ -170,15 +179,6 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
               compact
             />
           </div>
-          <button
-            type="button"
-            className="btn-gold"
-            onClick={() => void playItemAudio(item.id, student.audioPrefs, item.speechText)}
-          >
-            <Volume2 size={18} aria-hidden="true" />
-            הַשְׁמַע מִלָּה
-          </button>
-          <InlineSpeedPicker prefs={student.audioPrefs} />
         </div>
 
         {/* Sentence Cloze Context */}
@@ -289,20 +289,12 @@ export const ReadingDetectiveGame: React.FC<ReadingDetectiveGameProps> = ({
             <div
               style={{
                 display: 'flex',
-                justifyContent: 'space-between',
+                justifyContent: 'flex-end',
                 alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: '0.5rem',
               }}
             >
-              <button
-                type="button"
-                className="btn-soft"
-                onClick={() => void playItemAudio(`${item.id}_sent`, student.audioPrefs)}
-              >
-                <Volume2 size={16} aria-hidden="true" />
-                שמע את המשפט המלא
-              </button>
               <button type="button" className="btn-primary" onClick={handleNext}>
                 {index + 1 < roundItems.length ? 'לַמִּלָּה הַבָּאָה ←' : 'סַיֵּם וְקַבֵּל מַטְבְּעוֹת! 🪙'}
               </button>

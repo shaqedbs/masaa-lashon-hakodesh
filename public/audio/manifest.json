@@ -1,204 +1,5 @@
 {
   "items": {
-    "shemot-01": "/audio/items/shemot-01.mp3",
-    "shemot-01_ex": "/audio/items/shemot-01_ex.mp3",
-    "shemot-02": "/audio/items/shemot-02.mp3",
-    "shemot-02_ex": "/audio/items/shemot-02_ex.mp3",
-    "shemot-03": "/audio/items/shemot-03.mp3",
-    "shemot-03_ex": "/audio/items/shemot-03_ex.mp3",
-    "shemot-06": "/audio/items/shemot-06.mp3",
-    "shemot-06_ex": "/audio/items/shemot-06_ex.mp3",
-    "shemot-08": "/audio/items/shemot-08.mp3",
-    "shemot-08_ex": "/audio/items/shemot-08_ex.mp3",
-    "shemot-09": "/audio/items/shemot-09.mp3",
-    "shemot-09_ex": "/audio/items/shemot-09_ex.mp3",
-    "shemot-12": "/audio/items/shemot-12.mp3",
-    "shemot-12_ex": "/audio/items/shemot-12_ex.mp3",
-    "shemot-14": "/audio/items/shemot-14.mp3",
-    "shemot-14_ex": "/audio/items/shemot-14_ex.mp3",
-    "shemot-18": "/audio/items/shemot-18.mp3",
-    "shemot-18_ex": "/audio/items/shemot-18_ex.mp3",
-    "shemot-22": "/audio/items/shemot-22.mp3",
-    "shemot-22_ex": "/audio/items/shemot-22_ex.mp3",
-    "shemot-23": "/audio/items/shemot-23.mp3",
-    "shemot-23_ex": "/audio/items/shemot-23_ex.mp3",
-    "shemot-25": "/audio/items/shemot-25.mp3",
-    "shemot-25_ex": "/audio/items/shemot-25_ex.mp3",
-    "voc-01": "/audio/items/voc-01.mp3",
-    "voc-01_ex": "/audio/items/voc-01_ex.mp3",
-    "voc-02": "/audio/items/voc-02.mp3",
-    "voc-02_ex": "/audio/items/voc-02_ex.mp3",
-    "voc-03": "/audio/items/voc-03.mp3",
-    "voc-03_ex": "/audio/items/voc-03_ex.mp3",
-    "voc-04": "/audio/items/voc-04.mp3",
-    "voc-04_ex": "/audio/items/voc-04_ex.mp3",
-    "voc-05": "/audio/items/voc-05.mp3",
-    "voc-05_ex": "/audio/items/voc-05_ex.mp3",
-    "voc-06": "/audio/items/voc-06.mp3",
-    "voc-06_ex": "/audio/items/voc-06_ex.mp3",
-    "voc-07": "/audio/items/voc-07.mp3",
-    "voc-07_ex": "/audio/items/voc-07_ex.mp3",
-    "voc-08": "/audio/items/voc-08.mp3",
-    "voc-08_ex": "/audio/items/voc-08_ex.mp3",
-    "voc-09": "/audio/items/voc-09.mp3",
-    "voc-09_ex": "/audio/items/voc-09_ex.mp3",
-    "voc-10": "/audio/items/voc-10.mp3",
-    "voc-10_ex": "/audio/items/voc-10_ex.mp3",
-    "voc-11": "/audio/items/voc-11.mp3",
-    "voc-11_ex": "/audio/items/voc-11_ex.mp3",
-    "fg-01": "/audio/items/fg-01.mp3",
-    "fg-01_ex": "/audio/items/fg-01_ex.mp3",
-    "fg-02": "/audio/items/fg-02.mp3",
-    "fg-02_ex": "/audio/items/fg-02_ex.mp3",
-    "fg-03": "/audio/items/fg-03.mp3",
-    "fg-03_ex": "/audio/items/fg-03_ex.mp3",
-    "fg-04": "/audio/items/fg-04.mp3",
-    "fg-04_ex": "/audio/items/fg-04_ex.mp3",
-    "fg-05": "/audio/items/fg-05.mp3",
-    "fg-05_ex": "/audio/items/fg-05_ex.mp3",
-    "fg-06": "/audio/items/fg-06.mp3",
-    "fg-06_ex": "/audio/items/fg-06_ex.mp3",
-    "fg-07": "/audio/items/fg-07.mp3",
-    "fg-07_ex": "/audio/items/fg-07_ex.mp3",
-    "fg-08": "/audio/items/fg-08.mp3",
-    "fg-08_ex": "/audio/items/fg-08_ex.mp3",
-    "fg-09": "/audio/items/fg-09.mp3",
-    "fg-09_ex": "/audio/items/fg-09_ex.mp3",
-    "fg-10": "/audio/items/fg-10.mp3",
-    "fg-10_ex": "/audio/items/fg-10_ex.mp3",
-    "il-01": "/audio/items/il-01.mp3",
-    "il-01_ex": "/audio/items/il-01_ex.mp3",
-    "il-02": "/audio/items/il-02.mp3",
-    "il-02_ex": "/audio/items/il-02_ex.mp3",
-    "il-03": "/audio/items/il-03.mp3",
-    "il-03_ex": "/audio/items/il-03_ex.mp3",
-    "il-04": "/audio/items/il-04.mp3",
-    "il-04_ex": "/audio/items/il-04_ex.mp3",
-    "il-05": "/audio/items/il-05.mp3",
-    "il-05_ex": "/audio/items/il-05_ex.mp3",
-    "wn-05": "/audio/items/wn-05.mp3",
-    "wn-05_ex": "/audio/items/wn-05_ex.mp3",
-    "wn-06": "/audio/items/wn-06.mp3",
-    "wn-06_ex": "/audio/items/wn-06_ex.mp3",
-    "hol-01": "/audio/items/hol-01.mp3",
-    "hol-01_ex": "/audio/items/hol-01_ex.mp3",
-    "hol-02": "/audio/items/hol-02.mp3",
-    "hol-02_ex": "/audio/items/hol-02_ex.mp3",
-    "hol-03": "/audio/items/hol-03.mp3",
-    "hol-03_ex": "/audio/items/hol-03_ex.mp3",
-    "hol-04": "/audio/items/hol-04.mp3",
-    "hol-04_ex": "/audio/items/hol-04_ex.mp3",
-    "hol-05": "/audio/items/hol-05.mp3",
-    "hol-05_ex": "/audio/items/hol-05_ex.mp3",
-    "rd-01": "/audio/items/rd-01.mp3",
-    "rd-01_sent": "/audio/items/rd-01_sent.mp3",
-    "rd-02": "/audio/items/rd-02.mp3",
-    "rd-02_sent": "/audio/items/rd-02_sent.mp3",
-    "rd-03": "/audio/items/rd-03.mp3",
-    "rd-03_sent": "/audio/items/rd-03_sent.mp3",
-    "rd-04": "/audio/items/rd-04.mp3",
-    "rd-04_sent": "/audio/items/rd-04_sent.mp3",
-    "rd-05": "/audio/items/rd-05.mp3",
-    "rd-05_sent": "/audio/items/rd-05_sent.mp3",
-    "rd-06": "/audio/items/rd-06.mp3",
-    "rd-06_sent": "/audio/items/rd-06_sent.mp3",
-    "rd-07": "/audio/items/rd-07.mp3",
-    "rd-07_sent": "/audio/items/rd-07_sent.mp3",
-    "rd-08": "/audio/items/rd-08.mp3",
-    "rd-08_sent": "/audio/items/rd-08_sent.mp3",
-    "rd-09": "/audio/items/rd-09.mp3",
-    "rd-09_sent": "/audio/items/rd-09_sent.mp3",
-    "rd-10": "/audio/items/rd-10.mp3",
-    "rd-10_sent": "/audio/items/rd-10_sent.mp3",
-    "rd-11": "/audio/items/rd-11.mp3",
-    "rd-11_sent": "/audio/items/rd-11_sent.mp3",
-    "rd-12": "/audio/items/rd-12.mp3",
-    "rd-12_sent": "/audio/items/rd-12_sent.mp3",
-    "rd-13": "/audio/items/rd-13.mp3",
-    "rd-13_sent": "/audio/items/rd-13_sent.mp3",
-    "rd-14": "/audio/items/rd-14.mp3",
-    "rd-14_sent": "/audio/items/rd-14_sent.mp3",
-    "rd-15": "/audio/items/rd-15.mp3",
-    "rd-15_sent": "/audio/items/rd-15_sent.mp3",
-    "rd-16": "/audio/items/rd-16.mp3",
-    "rd-16_sent": "/audio/items/rd-16_sent.mp3",
-    "sent-01": "/audio/items/sent-01.mp3",
-    "sent-02": "/audio/items/sent-02.mp3",
-    "sent-03": "/audio/items/sent-03.mp3",
-    "sent-04": "/audio/items/sent-04.mp3",
-    "sent-05": "/audio/items/sent-05.mp3",
-    "sent-07": "/audio/items/sent-07.mp3",
-    "sent-08": "/audio/items/sent-08.mp3",
-    "sent-09": "/audio/items/sent-09.mp3",
-    "sent-10": "/audio/items/sent-10.mp3",
-    "pas-hol-chanukah_title": "/audio/items/pas-hol-chanukah_title.mp3",
-    "pas-hol-chanukah_g0": "/audio/items/pas-hol-chanukah_g0.mp3",
-    "pas-hol-chanukah_g1": "/audio/items/pas-hol-chanukah_g1.mp3",
-    "pas-hol-chanukah_g2": "/audio/items/pas-hol-chanukah_g2.mp3",
-    "pas-hol-tubishvat_title": "/audio/items/pas-hol-tubishvat_title.mp3",
-    "pas-hol-tubishvat_g0": "/audio/items/pas-hol-tubishvat_g0.mp3",
-    "pas-hol-tubishvat_g1": "/audio/items/pas-hol-tubishvat_g1.mp3",
-    "pas-hol-tubishvat_g2": "/audio/items/pas-hol-tubishvat_g2.mp3",
-    "pas-hol-purim_title": "/audio/items/pas-hol-purim_title.mp3",
-    "pas-hol-purim_g0": "/audio/items/pas-hol-purim_g0.mp3",
-    "pas-hol-purim_g1": "/audio/items/pas-hol-purim_g1.mp3",
-    "pas-hol-purim_g2": "/audio/items/pas-hol-purim_g2.mp3",
-    "pas-hol-pesach_title": "/audio/items/pas-hol-pesach_title.mp3",
-    "pas-hol-pesach_g0": "/audio/items/pas-hol-pesach_g0.mp3",
-    "pas-hol-pesach_g1": "/audio/items/pas-hol-pesach_g1.mp3",
-    "pas-hol-pesach_g2": "/audio/items/pas-hol-pesach_g2.mp3",
-    "pas-hol-rosh-hashanah_title": "/audio/items/pas-hol-rosh-hashanah_title.mp3",
-    "pas-hol-rosh-hashanah_g0": "/audio/items/pas-hol-rosh-hashanah_g0.mp3",
-    "pas-hol-rosh-hashanah_g1": "/audio/items/pas-hol-rosh-hashanah_g1.mp3",
-    "pas-hol-rosh-hashanah_g2": "/audio/items/pas-hol-rosh-hashanah_g2.mp3",
-    "pas-hol-yom-kippur_title": "/audio/items/pas-hol-yom-kippur_title.mp3",
-    "pas-hol-yom-kippur_g0": "/audio/items/pas-hol-yom-kippur_g0.mp3",
-    "pas-hol-yom-kippur_g1": "/audio/items/pas-hol-yom-kippur_g1.mp3",
-    "pas-hol-yom-kippur_g2": "/audio/items/pas-hol-yom-kippur_g2.mp3",
-    "pas-hol-sukkot_title": "/audio/items/pas-hol-sukkot_title.mp3",
-    "pas-hol-sukkot_g0": "/audio/items/pas-hol-sukkot_g0.mp3",
-    "pas-hol-sukkot_g1": "/audio/items/pas-hol-sukkot_g1.mp3",
-    "pas-hol-sukkot_g2": "/audio/items/pas-hol-sukkot_g2.mp3",
-    "pas-hol-atzmaut_title": "/audio/items/pas-hol-atzmaut_title.mp3",
-    "pas-hol-atzmaut_g0": "/audio/items/pas-hol-atzmaut_g0.mp3",
-    "pas-hol-atzmaut_g1": "/audio/items/pas-hol-atzmaut_g1.mp3",
-    "pas-hol-atzmaut_g2": "/audio/items/pas-hol-atzmaut_g2.mp3",
-    "pas-hol-shavuot_title": "/audio/items/pas-hol-shavuot_title.mp3",
-    "pas-hol-shavuot_g0": "/audio/items/pas-hol-shavuot_g0.mp3",
-    "pas-hol-shavuot_g1": "/audio/items/pas-hol-shavuot_g1.mp3",
-    "pas-hol-shavuot_g2": "/audio/items/pas-hol-shavuot_g2.mp3",
-    "pas-life-1_title": "/audio/items/pas-life-1_title.mp3",
-    "pas-life-1_g0": "/audio/items/pas-life-1_g0.mp3",
-    "pas-life-1_g1": "/audio/items/pas-life-1_g1.mp3",
-    "pas-life-1_g2": "/audio/items/pas-life-1_g2.mp3",
-    "pas-life-2_title": "/audio/items/pas-life-2_title.mp3",
-    "pas-life-2_g0": "/audio/items/pas-life-2_g0.mp3",
-    "pas-life-2_g1": "/audio/items/pas-life-2_g1.mp3",
-    "pas-life-2_g2": "/audio/items/pas-life-2_g2.mp3",
-    "pas-y-l1-shabbat_title": "/audio/items/pas-y-l1-shabbat_title.mp3",
-    "pas-y-l1-shabbat_g0": "/audio/items/pas-y-l1-shabbat_g0.mp3",
-    "pas-y-l1-shabbat_g1": "/audio/items/pas-y-l1-shabbat_g1.mp3",
-    "pas-y-l1-shabbat_g2": "/audio/items/pas-y-l1-shabbat_g2.mp3",
-    "pas-y-l4-orhim_title": "/audio/items/pas-y-l4-orhim_title.mp3",
-    "pas-y-l4-orhim_g0": "/audio/items/pas-y-l4-orhim_g0.mp3",
-    "pas-y-l4-orhim_g1": "/audio/items/pas-y-l4-orhim_g1.mp3",
-    "pas-y-l4-orhim_g2": "/audio/items/pas-y-l4-orhim_g2.mp3",
-    "pas-y-l5-yam-suf_title": "/audio/items/pas-y-l5-yam-suf_title.mp3",
-    "pas-y-l5-yam-suf_g0": "/audio/items/pas-y-l5-yam-suf_g0.mp3",
-    "pas-y-l5-yam-suf_g1": "/audio/items/pas-y-l5-yam-suf_g1.mp3",
-    "pas-y-l5-yam-suf_g2": "/audio/items/pas-y-l5-yam-suf_g2.mp3",
-    "pas-y-l5-lashon-tova_title": "/audio/items/pas-y-l5-lashon-tova_title.mp3",
-    "pas-y-l5-lashon-tova_g0": "/audio/items/pas-y-l5-lashon-tova_g0.mp3",
-    "pas-y-l5-lashon-tova_g1": "/audio/items/pas-y-l5-lashon-tova_g1.mp3",
-    "pas-y-l5-lashon-tova_g2": "/audio/items/pas-y-l5-lashon-tova_g2.mp3",
-    "pas-y-l6-rashi_title": "/audio/items/pas-y-l6-rashi_title.mp3",
-    "pas-y-l6-rashi_g0": "/audio/items/pas-y-l6-rashi_g0.mp3",
-    "pas-y-l6-rashi_g1": "/audio/items/pas-y-l6-rashi_g1.mp3",
-    "pas-y-l6-rashi_g2": "/audio/items/pas-y-l6-rashi_g2.mp3",
-    "pas-y-l6-bilingual-gift_title": "/audio/items/pas-y-l6-bilingual-gift_title.mp3",
-    "pas-y-l6-bilingual-gift_g0": "/audio/items/pas-y-l6-bilingual-gift_g0.mp3",
-    "pas-y-l6-bilingual-gift_g1": "/audio/items/pas-y-l6-bilingual-gift_g1.mp3",
-    "pas-y-l6-bilingual-gift_g2": "/audio/items/pas-y-l6-bilingual-gift_g2.mp3",
     "ab-01": "/audio/items/ab-01.mp3",
     "ab-02": "/audio/items/ab-02.mp3",
     "ab-03": "/audio/items/ab-03.mp3",
@@ -262,256 +63,9 @@
     "mb-07": "/audio/items/mb-07.mp3",
     "mb-08": "/audio/items/mb-08.mp3",
     "mb-09": "/audio/items/mb-09.mp3",
-    "mb-10": "/audio/items/mb-10.mp3",
-    "rashi-dani": "/audio/items/rashi-dani.mp3",
-    "rashi-yosef": "/audio/items/rashi-yosef.mp3",
-    "rashi-yehuda": "/audio/items/rashi-yehuda.mp3",
-    "rashi-shmuel": "/audio/items/rashi-shmuel.mp3",
-    "rashi-ariel": "/audio/items/rashi-ariel.mp3",
-    "rashi-eitan": "/audio/items/rashi-eitan.mp3",
-    "ep-gen-01_p0": "/audio/items/ep-gen-01_p0.mp3",
-    "ep-gen-01_p1": "/audio/items/ep-gen-01_p1.mp3",
-    "ep-gen-01_p2": "/audio/items/ep-gen-01_p2.mp3",
-    "ep-gen-02_p0": "/audio/items/ep-gen-02_p0.mp3",
-    "ep-gen-02_p1": "/audio/items/ep-gen-02_p1.mp3",
-    "ep-gen-02_p2": "/audio/items/ep-gen-02_p2.mp3",
-    "ep-gen-03_p0": "/audio/items/ep-gen-03_p0.mp3",
-    "ep-gen-03_p1": "/audio/items/ep-gen-03_p1.mp3",
-    "ep-gen-03_p2": "/audio/items/ep-gen-03_p2.mp3",
-    "ep-gen-06_p0": "/audio/items/ep-gen-06_p0.mp3",
-    "ep-gen-06_p1": "/audio/items/ep-gen-06_p1.mp3",
-    "ep-gen-06_p2": "/audio/items/ep-gen-06_p2.mp3",
-    "ep-gen-07_p0": "/audio/items/ep-gen-07_p0.mp3",
-    "ep-gen-07_p1": "/audio/items/ep-gen-07_p1.mp3",
-    "ep-gen-07_p2": "/audio/items/ep-gen-07_p2.mp3",
-    "ep-gen-08_p0": "/audio/items/ep-gen-08_p0.mp3",
-    "ep-gen-08_p1": "/audio/items/ep-gen-08_p1.mp3",
-    "ep-gen-08_p2": "/audio/items/ep-gen-08_p2.mp3",
-    "ep-gen-09_p0": "/audio/items/ep-gen-09_p0.mp3",
-    "ep-gen-09_p1": "/audio/items/ep-gen-09_p1.mp3",
-    "ep-gen-09_p2": "/audio/items/ep-gen-09_p2.mp3",
-    "ep-gen-12_p0": "/audio/items/ep-gen-12_p0.mp3",
-    "ep-gen-12_p1": "/audio/items/ep-gen-12_p1.mp3",
-    "ep-gen-12_p2": "/audio/items/ep-gen-12_p2.mp3",
-    "ep-gen-13_p0": "/audio/items/ep-gen-13_p0.mp3",
-    "ep-gen-13_p1": "/audio/items/ep-gen-13_p1.mp3",
-    "ep-gen-13_p2": "/audio/items/ep-gen-13_p2.mp3",
-    "ep-gen-15_p0": "/audio/items/ep-gen-15_p0.mp3",
-    "ep-gen-15_p1": "/audio/items/ep-gen-15_p1.mp3",
-    "ep-gen-15_p2": "/audio/items/ep-gen-15_p2.mp3",
-    "ep-gen-18_p0": "/audio/items/ep-gen-18_p0.mp3",
-    "ep-gen-18_p1": "/audio/items/ep-gen-18_p1.mp3",
-    "ep-gen-18_p2": "/audio/items/ep-gen-18_p2.mp3",
-    "ep-gen-20_p0": "/audio/items/ep-gen-20_p0.mp3",
-    "ep-gen-20_p1": "/audio/items/ep-gen-20_p1.mp3",
-    "ep-gen-20_p2": "/audio/items/ep-gen-20_p2.mp3"
+    "mb-10": "/audio/items/mb-10.mp3"
   },
-  "passages": {
-    "pas-hol-chanukah": [
-      [
-        "/audio/passages/pas-hol-chanukah_p0_s0.mp3",
-        "/audio/passages/pas-hol-chanukah_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-chanukah_p1_s0.mp3",
-        "/audio/passages/pas-hol-chanukah_p1_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-chanukah_p2_s0.mp3"
-      ]
-    ],
-    "pas-hol-tubishvat": [
-      [
-        "/audio/passages/pas-hol-tubishvat_p0_s0.mp3",
-        "/audio/passages/pas-hol-tubishvat_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-tubishvat_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-tubishvat_p2_s0.mp3"
-      ]
-    ],
-    "pas-hol-purim": [
-      [
-        "/audio/passages/pas-hol-purim_p0_s0.mp3",
-        "/audio/passages/pas-hol-purim_p0_s1.mp3",
-        "/audio/passages/pas-hol-purim_p0_s2.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-purim_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-purim_p2_s0.mp3",
-        "/audio/passages/pas-hol-purim_p2_s1.mp3"
-      ]
-    ],
-    "pas-hol-pesach": [
-      [
-        "/audio/passages/pas-hol-pesach_p0_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-pesach_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-pesach_p2_s0.mp3"
-      ]
-    ],
-    "pas-hol-rosh-hashanah": [
-      [
-        "/audio/passages/pas-hol-rosh-hashanah_p0_s0.mp3",
-        "/audio/passages/pas-hol-rosh-hashanah_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-rosh-hashanah_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-rosh-hashanah_p2_s0.mp3"
-      ]
-    ],
-    "pas-hol-yom-kippur": [
-      [
-        "/audio/passages/pas-hol-yom-kippur_p0_s0.mp3",
-        "/audio/passages/pas-hol-yom-kippur_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-yom-kippur_p1_s0.mp3",
-        "/audio/passages/pas-hol-yom-kippur_p1_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-yom-kippur_p2_s0.mp3"
-      ]
-    ],
-    "pas-hol-sukkot": [
-      [
-        "/audio/passages/pas-hol-sukkot_p0_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-sukkot_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-sukkot_p2_s0.mp3"
-      ]
-    ],
-    "pas-hol-atzmaut": [
-      [
-        "/audio/passages/pas-hol-atzmaut_p0_s0.mp3",
-        "/audio/passages/pas-hol-atzmaut_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-atzmaut_p1_s0.mp3",
-        "/audio/passages/pas-hol-atzmaut_p1_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-atzmaut_p2_s0.mp3"
-      ]
-    ],
-    "pas-hol-shavuot": [
-      [
-        "/audio/passages/pas-hol-shavuot_p0_s0.mp3",
-        "/audio/passages/pas-hol-shavuot_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-shavuot_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-hol-shavuot_p2_s0.mp3"
-      ]
-    ],
-    "pas-life-1": [
-      [
-        "/audio/passages/pas-life-1_p0_s0.mp3",
-        "/audio/passages/pas-life-1_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-life-1_p1_s0.mp3",
-        "/audio/passages/pas-life-1_p1_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-life-1_p2_s0.mp3"
-      ]
-    ],
-    "pas-life-2": [
-      [
-        "/audio/passages/pas-life-2_p0_s0.mp3",
-        "/audio/passages/pas-life-2_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-life-2_p1_s0.mp3",
-        "/audio/passages/pas-life-2_p1_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-life-2_p2_s0.mp3"
-      ]
-    ],
-    "pas-y-l1-shabbat": [
-      [
-        "/audio/passages/pas-y-l1-shabbat_p0_s0.mp3",
-        "/audio/passages/pas-y-l1-shabbat_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l1-shabbat_p1_s0.mp3",
-        "/audio/passages/pas-y-l1-shabbat_p1_s1.mp3"
-      ]
-    ],
-    "pas-y-l4-orhim": [
-      [
-        "/audio/passages/pas-y-l4-orhim_p0_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l4-orhim_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l4-orhim_p2_s0.mp3"
-      ]
-    ],
-    "pas-y-l5-yam-suf": [
-      [
-        "/audio/passages/pas-y-l5-yam-suf_p0_s0.mp3",
-        "/audio/passages/pas-y-l5-yam-suf_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l5-yam-suf_p1_s0.mp3",
-        "/audio/passages/pas-y-l5-yam-suf_p1_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l5-yam-suf_p2_s0.mp3"
-      ]
-    ],
-    "pas-y-l5-lashon-tova": [
-      [
-        "/audio/passages/pas-y-l5-lashon-tova_p0_s0.mp3",
-        "/audio/passages/pas-y-l5-lashon-tova_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l5-lashon-tova_p1_s0.mp3"
-      ]
-    ],
-    "pas-y-l6-rashi": [
-      [
-        "/audio/passages/pas-y-l6-rashi_p0_s0.mp3",
-        "/audio/passages/pas-y-l6-rashi_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l6-rashi_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l6-rashi_p2_s0.mp3"
-      ]
-    ],
-    "pas-y-l6-bilingual-gift": [
-      [
-        "/audio/passages/pas-y-l6-bilingual-gift_p0_s0.mp3",
-        "/audio/passages/pas-y-l6-bilingual-gift_p0_s1.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l6-bilingual-gift_p1_s0.mp3"
-      ],
-      [
-        "/audio/passages/pas-y-l6-bilingual-gift_p2_s0.mp3"
-      ]
-    ]
-  },
+  "passages": {},
   "fr": {
     "shemot-01": "/audio/fr/shemot-01.mp3",
     "shemot-02": "/audio/fr/shemot-02.mp3",
@@ -591,14 +145,23 @@
     "rd-16": "/audio/fr/rd-16.mp3",
     "rd-16_tip": "/audio/fr/rd-16_tip.mp3",
     "sent-01": "/audio/fr/sent-01.mp3",
+    "sent-01_prompt": "/audio/fr/sent-01_prompt.mp3",
     "sent-02": "/audio/fr/sent-02.mp3",
+    "sent-02_prompt": "/audio/fr/sent-02_prompt.mp3",
     "sent-03": "/audio/fr/sent-03.mp3",
+    "sent-03_prompt": "/audio/fr/sent-03_prompt.mp3",
     "sent-04": "/audio/fr/sent-04.mp3",
+    "sent-04_prompt": "/audio/fr/sent-04_prompt.mp3",
     "sent-05": "/audio/fr/sent-05.mp3",
+    "sent-05_prompt": "/audio/fr/sent-05_prompt.mp3",
     "sent-07": "/audio/fr/sent-07.mp3",
+    "sent-07_prompt": "/audio/fr/sent-07_prompt.mp3",
     "sent-08": "/audio/fr/sent-08.mp3",
+    "sent-08_prompt": "/audio/fr/sent-08_prompt.mp3",
     "sent-09": "/audio/fr/sent-09.mp3",
+    "sent-09_prompt": "/audio/fr/sent-09_prompt.mp3",
     "sent-10": "/audio/fr/sent-10.mp3",
+    "sent-10_prompt": "/audio/fr/sent-10_prompt.mp3",
     "pas-hol-chanukah_full": "/audio/fr/pas-hol-chanukah_full.mp3",
     "pas-hol-chanukah_han-q1": "/audio/fr/pas-hol-chanukah_han-q1.mp3",
     "pas-hol-chanukah_han-q2": "/audio/fr/pas-hol-chanukah_han-q2.mp3",
@@ -803,38 +366,62 @@
     "ep-gen-01_p0": "/audio/fr/ep-gen-01_p0.mp3",
     "ep-gen-01_p1": "/audio/fr/ep-gen-01_p1.mp3",
     "ep-gen-01_p2": "/audio/fr/ep-gen-01_p2.mp3",
+    "ep-gen-01_c0": "/audio/fr/ep-gen-01_c0.mp3",
+    "ep-gen-01_c1": "/audio/fr/ep-gen-01_c1.mp3",
     "ep-gen-02_p0": "/audio/fr/ep-gen-02_p0.mp3",
     "ep-gen-02_p1": "/audio/fr/ep-gen-02_p1.mp3",
     "ep-gen-02_p2": "/audio/fr/ep-gen-02_p2.mp3",
+    "ep-gen-02_c0": "/audio/fr/ep-gen-02_c0.mp3",
+    "ep-gen-02_c1": "/audio/fr/ep-gen-02_c1.mp3",
     "ep-gen-03_p0": "/audio/fr/ep-gen-03_p0.mp3",
     "ep-gen-03_p1": "/audio/fr/ep-gen-03_p1.mp3",
     "ep-gen-03_p2": "/audio/fr/ep-gen-03_p2.mp3",
+    "ep-gen-03_c0": "/audio/fr/ep-gen-03_c0.mp3",
+    "ep-gen-03_c1": "/audio/fr/ep-gen-03_c1.mp3",
     "ep-gen-06_p0": "/audio/fr/ep-gen-06_p0.mp3",
     "ep-gen-06_p1": "/audio/fr/ep-gen-06_p1.mp3",
     "ep-gen-06_p2": "/audio/fr/ep-gen-06_p2.mp3",
+    "ep-gen-06_c0": "/audio/fr/ep-gen-06_c0.mp3",
+    "ep-gen-06_c1": "/audio/fr/ep-gen-06_c1.mp3",
     "ep-gen-07_p0": "/audio/fr/ep-gen-07_p0.mp3",
     "ep-gen-07_p1": "/audio/fr/ep-gen-07_p1.mp3",
     "ep-gen-07_p2": "/audio/fr/ep-gen-07_p2.mp3",
+    "ep-gen-07_c0": "/audio/fr/ep-gen-07_c0.mp3",
+    "ep-gen-07_c1": "/audio/fr/ep-gen-07_c1.mp3",
     "ep-gen-08_p0": "/audio/fr/ep-gen-08_p0.mp3",
     "ep-gen-08_p1": "/audio/fr/ep-gen-08_p1.mp3",
     "ep-gen-08_p2": "/audio/fr/ep-gen-08_p2.mp3",
+    "ep-gen-08_c0": "/audio/fr/ep-gen-08_c0.mp3",
+    "ep-gen-08_c1": "/audio/fr/ep-gen-08_c1.mp3",
     "ep-gen-09_p0": "/audio/fr/ep-gen-09_p0.mp3",
     "ep-gen-09_p1": "/audio/fr/ep-gen-09_p1.mp3",
     "ep-gen-09_p2": "/audio/fr/ep-gen-09_p2.mp3",
+    "ep-gen-09_c0": "/audio/fr/ep-gen-09_c0.mp3",
+    "ep-gen-09_c1": "/audio/fr/ep-gen-09_c1.mp3",
     "ep-gen-12_p0": "/audio/fr/ep-gen-12_p0.mp3",
     "ep-gen-12_p1": "/audio/fr/ep-gen-12_p1.mp3",
     "ep-gen-12_p2": "/audio/fr/ep-gen-12_p2.mp3",
+    "ep-gen-12_c0": "/audio/fr/ep-gen-12_c0.mp3",
+    "ep-gen-12_c1": "/audio/fr/ep-gen-12_c1.mp3",
     "ep-gen-13_p0": "/audio/fr/ep-gen-13_p0.mp3",
     "ep-gen-13_p1": "/audio/fr/ep-gen-13_p1.mp3",
     "ep-gen-13_p2": "/audio/fr/ep-gen-13_p2.mp3",
+    "ep-gen-13_c0": "/audio/fr/ep-gen-13_c0.mp3",
+    "ep-gen-13_c1": "/audio/fr/ep-gen-13_c1.mp3",
     "ep-gen-15_p0": "/audio/fr/ep-gen-15_p0.mp3",
     "ep-gen-15_p1": "/audio/fr/ep-gen-15_p1.mp3",
     "ep-gen-15_p2": "/audio/fr/ep-gen-15_p2.mp3",
+    "ep-gen-15_c0": "/audio/fr/ep-gen-15_c0.mp3",
+    "ep-gen-15_c1": "/audio/fr/ep-gen-15_c1.mp3",
     "ep-gen-18_p0": "/audio/fr/ep-gen-18_p0.mp3",
     "ep-gen-18_p1": "/audio/fr/ep-gen-18_p1.mp3",
     "ep-gen-18_p2": "/audio/fr/ep-gen-18_p2.mp3",
+    "ep-gen-18_c0": "/audio/fr/ep-gen-18_c0.mp3",
+    "ep-gen-18_c1": "/audio/fr/ep-gen-18_c1.mp3",
     "ep-gen-20_p0": "/audio/fr/ep-gen-20_p0.mp3",
     "ep-gen-20_p1": "/audio/fr/ep-gen-20_p1.mp3",
-    "ep-gen-20_p2": "/audio/fr/ep-gen-20_p2.mp3"
+    "ep-gen-20_p2": "/audio/fr/ep-gen-20_p2.mp3",
+    "ep-gen-20_c0": "/audio/fr/ep-gen-20_c0.mp3",
+    "ep-gen-20_c1": "/audio/fr/ep-gen-20_c1.mp3"
   }
 }

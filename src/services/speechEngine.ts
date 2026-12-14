@@ -13,6 +13,18 @@ export interface AudioManifest {
   fr?: Record<string, string>;
 }
 
+export interface SpeechPlaybackState {
+  isPlaying: boolean;
+  activeKey: string | null;
+  lang: 'he' | 'fr' | null;
+}
+
+const IDLE_PLAYBACK_STATE: SpeechPlaybackState = {
+  isPlaying: false,
+  activeKey: null,
+  lang: null,
+};
+
 let cachedManifest: AudioManifest | null = null;
 let manifestPromise: Promise<AudioManifest> | null = null;
 
@@ -20,10 +32,44 @@ let activeAudio: HTMLAudioElement | null = null;
 let activeAudioFinish: (() => void) | null = null;
 let activeUtteranceSpeedRestart: (() => void) | null = null;
 let activeAbort = false;
+let activeRunToken = 0;
+let playbackState: SpeechPlaybackState = IDLE_PLAYBACK_STATE;
+const playbackListeners = new Set<(state: SpeechPlaybackState) => void>();
 let audioCtx: AudioContext | null = null;
 let liveSpeed: number | null = null;
 let lastPassagePos: { passageId: string; pIdx: number; sIdx: number } | null = null;
 let preloadedAudio: { url: string; audio: HTMLAudioElement } | null = null;
+
+function setPlaybackState(next: SpeechPlaybackState): void {
+  if (
+    playbackState.isPlaying === next.isPlaying &&
+    playbackState.activeKey === next.activeKey &&
+    playbackState.lang === next.lang
+  ) {
+    return;
+  }
+  playbackState = next;
+  for (const listener of playbackListeners) {
+    try {
+      listener(playbackState);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+export function getSpeechPlaybackState(): SpeechPlaybackState {
+  return playbackState;
+}
+
+export function subscribeSpeechPlayback(
+  listener: (state: SpeechPlaybackState) => void
+): () => void {
+  playbackListeners.add(listener);
+  return () => {
+    playbackListeners.delete(listener);
+  };
+}
 
 export function setLiveAudioSpeed(speed: number): void {
   const norm = normalizeSpeed(speed);
@@ -113,6 +159,7 @@ function preloadAudioUrl(url: string): void {
 
 export function stopSpeech(): void {
   activeAbort = true;
+  activeRunToken += 1;
   activeUtteranceSpeedRestart = null;
   clearPreloadedAudio();
   if (activeAudio) {
@@ -134,6 +181,7 @@ export function stopSpeech(): void {
       // ignore
     }
   }
+  setPlaybackState(IDLE_PLAYBACK_STATE);
 }
 
 function playSingleAudioUrl(url: string, prefs: AudioPrefs, skipWarmEq = false): Promise<void> {
@@ -273,24 +321,33 @@ export async function playItemAudio(
 ): Promise<void> {
   stopSpeech();
   activeAbort = false;
+  const token = ++activeRunToken;
+  const key = itemId || fallbackText || 'he-item';
+  setPlaybackState({ isPlaying: true, activeKey: key, lang: 'he' });
   if (liveSpeed === null) liveSpeed = normalizeSpeed(prefs.speed);
 
-  if (customAudioDataUrl) {
-    await playSingleAudioUrl(customAudioDataUrl, prefs);
-    return;
-  }
+  try {
+    if (customAudioDataUrl) {
+      await playSingleAudioUrl(customAudioDataUrl, prefs);
+      return;
+    }
 
-  const manifest = await loadAudioManifest();
-  if (activeAbort) return;
+    const manifest = await loadAudioManifest();
+    if (activeAbort || token !== activeRunToken) return;
 
-  const url = manifest.items[itemId];
-  if (url) {
-    await playSingleAudioUrl(url, prefs);
-    return;
-  }
+    const url = manifest.items[itemId];
+    if (url) {
+      await playSingleAudioUrl(url, prefs);
+      return;
+    }
 
-  if (fallbackText) {
-    await playBrowserFallbackTTS(applyItemSpeechOverride(itemId, fallbackText), prefs, 'he-IL');
+    if (fallbackText) {
+      await playBrowserFallbackTTS(applyItemSpeechOverride(itemId, fallbackText), prefs, 'he-IL');
+    }
+  } finally {
+    if (token === activeRunToken) {
+      setPlaybackState(IDLE_PLAYBACK_STATE);
+    }
   }
 }
 
@@ -301,27 +358,36 @@ export async function playFrenchAudio(
 ): Promise<void> {
   stopSpeech();
   activeAbort = false;
+  const token = ++activeRunToken;
+  const key = frKey || fallbackFrText || 'fr-audio';
+  setPlaybackState({ isPlaying: true, activeKey: key, lang: 'fr' });
   if (liveSpeed === null) liveSpeed = normalizeSpeed(prefs.speed);
 
-  const manifest = await loadAudioManifest();
-  if (activeAbort) return;
+  try {
+    const manifest = await loadAudioManifest();
+    if (activeAbort || token !== activeRunToken) return;
 
-  const url = manifest.fr?.[frKey];
-  if (url) {
-    await playSingleAudioUrl(url, prefs, true);
-    return;
-  }
+    const url = manifest.fr?.[frKey];
+    if (url) {
+      await playSingleAudioUrl(url, prefs, true);
+      return;
+    }
 
-  if (fallbackFrText) {
-    const sentences = splitSentences(fallbackFrText);
-    const list = sentences.length > 0 ? sentences : [fallbackFrText];
-    for (let i = 0; i < list.length; i++) {
-      if (activeAbort) return;
-      await playBrowserFallbackTTS(list[i], prefs, 'fr-FR');
-      if (activeAbort) return;
-      if (i + 1 < list.length) {
-        await new Promise((r) => setTimeout(r, 180));
+    if (fallbackFrText) {
+      const sentences = splitSentences(fallbackFrText);
+      const list = sentences.length > 0 ? sentences : [fallbackFrText];
+      for (let i = 0; i < list.length; i++) {
+        if (activeAbort || token !== activeRunToken) return;
+        await playBrowserFallbackTTS(list[i], prefs, 'fr-FR');
+        if (activeAbort || token !== activeRunToken) return;
+        if (i + 1 < list.length) {
+          await new Promise((r) => setTimeout(r, 180));
+        }
       }
+    }
+  } finally {
+    if (token === activeRunToken) {
+      setPlaybackState(IDLE_PLAYBACK_STATE);
     }
   }
 }

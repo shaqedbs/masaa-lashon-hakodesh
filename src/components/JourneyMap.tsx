@@ -101,7 +101,10 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
     () =>
       PASSAGES_BANK.find(
         (p) => p.level === student.currentStation && !student.completedPassages.includes(p.id)
-      ) || PASSAGES_BANK.find((p) => !student.completedPassages.includes(p.id)),
+      ) ||
+      PASSAGES_BANK.find(
+        (p) => p.level <= student.currentStation && !student.completedPassages.includes(p.id)
+      ),
     [student.completedPassages, student.currentStation]
   );
 
@@ -405,7 +408,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
               </div>
               <h3 style={{ fontSize: '1.12rem', marginBottom: '0.25rem' }}>בַּלָּשׁ הַקְּרִיאָה</h3>
               <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                זהה את המילה המדויקת לפי השמע והניקוד.
+                קרא ובחר את המילה המדויקת לפי ההקשר והניקוד.
               </p>
             </div>
             <button type="button" className="btn-primary" onClick={() => onNavigate({ view: 'detective' })}>

@@ -1,7 +1,12 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { BookOpen, CheckCircle2, Square, Volume2 } from 'lucide-react';
 import type { StudentProfile } from '../types/models';
-import { playFrenchAudio, stopSpeech } from '../services/speechEngine';
+import {
+  getSpeechPlaybackState,
+  playFrenchAudio,
+  stopSpeech,
+  subscribeSpeechPlayback,
+} from '../services/speechEngine';
 import { HoopoeMascot } from './HoopoeMascot';
 
 interface FrenchSupportPillProps {
@@ -37,16 +42,32 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
 }) => {
   const [unlocked, setUnlocked] = useState(!requireTryFirst);
   const [tryAloneNudge, setTryAloneNudge] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const playTokenRef = useRef(0);
   const titleId = useId();
+  const playback = useSyncExternalStore(
+    subscribeSpeechPlayback,
+    getSpeechPlaybackState,
+    getSpeechPlaybackState
+  );
+  const playbackKey = frKey || writtenFr || 'fr-audio';
+  const isPlaying =
+    playback.isPlaying && playback.lang === 'fr' && playback.activeKey === playbackKey;
+  const isPromptPlaying =
+    playback.isPlaying && playback.lang === 'fr' && playback.activeKey === 'fr_try_first_prompt';
 
   useEffect(() => {
     setUnlocked(!requireTryFirst);
     setTryAloneNudge(false);
-    setIsPlaying(false);
-  }, [frKey, writtenFr, requireTryFirst]);
+    return () => {
+      const current = getSpeechPlaybackState();
+      if (
+        current.isPlaying &&
+        (current.activeKey === playbackKey || current.activeKey === 'fr_try_first_prompt')
+      ) {
+        stopSpeech();
+      }
+    };
+  }, [playbackKey, requireTryFirst]);
 
   if (isQuiz || (!alwaysAvailable && student.currentStation >= 5 && !student.inUlpan)) {
     return null;
@@ -59,19 +80,11 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
   const isReadsFrench = student.frenchLiteracy === 'reads_french';
 
   const startFrenchPlayback = () => {
-    const token = ++playTokenRef.current;
-    setIsPlaying(true);
-    void playFrenchAudio(frKey, student.audioPrefs, writtenFr).finally(() => {
-      if (playTokenRef.current === token) {
-        setIsPlaying(false);
-      }
-    });
+    void playFrenchAudio(frKey, student.audioPrefs, writtenFr);
   };
 
   const stopFrenchPlayback = () => {
-    playTokenRef.current += 1;
     stopSpeech();
-    setIsPlaying(false);
   };
 
   const handleToggleFrenchPlayback = () => {
@@ -82,7 +95,7 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
     }
   };
 
-  // Legacy immediate mode (used only for passive Ulpan Alef-Bet / Survival flashcards)
+  // Immediate mode (used for Ulpan flashcards & glossary items)
   if (!requireTryFirst) {
     if (!isReadsFrench) {
       return (
@@ -99,7 +112,7 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
           }}
         >
           {isPlaying ? <Square size={14} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-          <span>{isPlaying ? 'עצור הקראה בצרפתית' : `🇫🇷 ${label} (שמיעה)`}</span>
+          <span>{isPlaying ? 'מנגן — לחץ לעצירה ⏹' : `🇫🇷 ${label} 🔊`}</span>
         </button>
       );
     }
@@ -186,7 +199,7 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
           }}
         >
           {isPlaying ? <Square size={14} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-          <span>{isPlaying ? 'עצור הקראה בצרפתית' : '🇫🇷 שמע שוב בצרפתית'}</span>
+          <span>{isPlaying ? 'מנגן — לחץ לעצירה ⏹' : '🇫🇷 שמע שוב בצרפתית 🔊'}</span>
         </button>
       );
     }
@@ -233,7 +246,7 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
           }}
         >
           {isPlaying ? <Square size={13} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
-          {isPlaying ? 'עצור הקראה' : 'שמע שוב'}
+          {isPlaying ? 'עצור ⏹' : 'שמע שוב 🔊'}
         </button>
       </div>
     );
@@ -254,7 +267,7 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
         }}
       >
         <Volume2 size={15} aria-hidden="true" />
-        <span>🇫🇷 {label}</span>
+        <span>🇫🇷 {label} 🔊</span>
       </button>
 
       {tryAloneNudge && (
@@ -298,11 +311,23 @@ export const FrenchSupportPill: React.FC<FrenchSupportPillProps> = ({
           <button
             type="button"
             className="btn-soft"
-            style={{ fontSize: '0.86rem', padding: '0.35rem 0.85rem' }}
-            onClick={() => void playFrenchAudio('fr_try_first_prompt', student.audioPrefs, TRY_FIRST_PROMPT_FR)}
+            style={{
+              fontSize: '0.86rem',
+              padding: '0.35rem 0.85rem',
+              background: isPromptPlaying ? '#FEE2E2' : undefined,
+              borderColor: isPromptPlaying ? '#F87171' : undefined,
+              color: isPromptPlaying ? '#991B1B' : undefined,
+            }}
+            onClick={() => {
+              if (isPromptPlaying) {
+                stopSpeech();
+              } else {
+                void playFrenchAudio('fr_try_first_prompt', student.audioPrefs, TRY_FIRST_PROMPT_FR);
+              }
+            }}
           >
-            <Volume2 size={15} aria-hidden="true" />
-            הַקְשֵׁב שׁוּב לַשְּׁאֵלָה בְּצָרְפָתִית
+            {isPromptPlaying ? <Square size={14} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
+            {isPromptPlaying ? 'עצור ⏹' : 'הַקְשֵׁב שׁוּב לַשְּׁאֵלָה בְּצָרְפָתִית 🔊'}
           </button>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', justifyContent: 'center', width: '100%', marginTop: '0.2rem' }}>

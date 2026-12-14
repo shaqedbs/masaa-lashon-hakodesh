@@ -599,63 +599,30 @@ async function main() {
     tasks.push({ id: `fr_${key}`, text: clean, outPath, lang: 'fr', voiceGender: 'female' });
   };
 
-  // 1. Chumash Vocab
+  // 1. Chumash Vocab (French mediation only)
   for (const w of CHUMASH_VOCAB) {
-    addItem(w.id, w.speechText || w.textNikud);
-    addItem(`${w.id}_ex`, w.examplePlain || w.exampleNikud, 'female', { plain: true });
     addFrench(w.id, w.meaningFr);
   }
 
-  // 2. Core Vocab
+  // 2. Core Vocab (French mediation only)
   for (const v of VOCAB_BANK) {
-    addItem(v.id, v.speechText || v.textNikud);
-    addItem(`${v.id}_ex`, v.examplePlain || v.exampleNikud, 'female', { plain: true });
     addFrench(v.id, v.meaningFr);
   }
 
-  // 3. Reading Detective
+  // 3. Reading Detective (French mediation & grammar tip only)
   for (const r of READING_DETECTIVE_BANK) {
-    addItem(r.id, r.speechText || r.targetNikud);
-    const detSent = (r.sentencePlain || r.sentenceNikud).replace('___', r.targetPlain || r.targetNikud);
-    addItem(`${r.id}_sent`, detSent, 'female', { plain: true });
     addFrench(r.id, r.meaningFr);
     addFrench(`${r.id}_tip`, r.tipFr);
   }
 
-  // 4. Sentence Architect
+  // 4. Sentence Architect (French prompt & explanation only)
   for (const s of SENTENCE_BANK) {
-    addItem(s.id, s.targetSentencePlain || s.speechText || s.targetSentenceNikud, 'female', { plain: true });
     addFrench(s.id, s.explanationFr);
+    addFrench(`${s.id}_prompt`, s.promptFr || s.explanationFr);
   }
 
-  // 5. All Active Passages (CORE_PASSAGES + YEAR_LONG_PASSAGES)
+  // 5. All 17 Passages (French full translation, question translations & every glossary word)
   for (const p of PASSAGES_BANK) {
-    addItem(`${p.id}_title`, p.titlePlain || p.titleNikud, 'female', { plain: true });
-    const pSentences = [];
-    p.paragraphsNikud.forEach((para, pIdx) => {
-      const sentsNikud = splitSentences(para);
-      const sentsPlain = p.paragraphsPlain?.[pIdx] ? splitSentences(p.paragraphsPlain[pIdx]) : [];
-      const usePlainSents = sentsPlain.length === sentsNikud.length;
-      const sentUrls = [];
-      sentsNikud.forEach((sent, sIdx) => {
-        const sentId = `${p.id}_p${pIdx}_s${sIdx}`;
-        const fileName = `${sentId}.mp3`;
-        const outPath = path.join(PASSAGES_DIR, fileName);
-        sentUrls.push(`/audio/passages/${fileName}`);
-        const rawSent = usePlainSents ? sentsPlain[sIdx] : sent;
-        const overridden = applyItemSpeechOverride(sentId, rawSent);
-        tasks.push({
-          id: sentId,
-          text: normalizeHebrewForTTS(toPlainFullHebrew(overridden)),
-          outPath,
-          lang: 'he',
-          voiceGender: 'female',
-        });
-      });
-      pSentences.push(sentUrls);
-    });
-    manifest.passages[p.id] = pSentences;
-
     if (p.translationFr) {
       addFrench(`${p.id}_full`, p.translationFr);
     }
@@ -668,12 +635,13 @@ async function main() {
 
     for (let gi = 0; gi < p.glossary.length; gi++) {
       const g = p.glossary[gi];
-      addItem(`${p.id}_g${gi}`, g.nikud || g.word);
-      addFrench(`${p.id}_g${gi}`, g.fr);
+      if (g.fr) {
+        addFrench(`${p.id}_g${gi}`, g.fr);
+      }
     }
   }
 
-  // 6. Ulpan Bonus Curriculum (Hebrew + French spoken audio)
+  // 6. Ulpan Bonus Curriculum (ONLY place with Hebrew TTS + French spoken audio)
   for (const ab of ULPAN_ALEFBET) {
     addItem(ab.id, ab.speechHe);
     addFrench(ab.id, ab.speechFr);
@@ -697,7 +665,7 @@ async function main() {
   addFrench('pq_q1_fr', 'Choisis le mot hébreu écrit qui désigne la boisson blanche du matin.');
   addFrench('pq_q2_fr', 'Lequel de ces mots écrits en hébreu signifie de l’intérieur de la classe ?');
   addFrench('pq_q3_fr', 'Dans quoi écrivent les élèves en classe ? Lis et choisis le bon mot.');
-  addFrench('pq_q4_fr', 'Choisis la phrase écrite avec le bon accord pour le mot soleil en hébreu.');
+  addFrench('pq_q4_fr', 'Choisis la phrase écrite avec le bon accord pour le mot verre en hébreu.');
   addFrench('pq_q5_fr', 'Lis le court texte hébreu et indique pourquoi on remercie pour la pluie.');
   addFrench('pq_q6_fr', 'Lis la phrase sur les cigognes et choisis l’avantage du vol plané.');
   addFrench('pq_q7_fr', 'Laquelle de ces phrases écrites en hébreu est correctement formulée ?');
@@ -711,26 +679,29 @@ async function main() {
     'Est-ce que tu as d’abord essayé de lire tout seul en hébreu sans comprendre ?'
   );
 
-  // Rashi Club Hero Card Intros (male voice for the boys of Rashi Club)
+  // Rashi Club Hero Card Mottos (French only)
   const rashiHeroTracks = [
-    { id: 'rashi-dani', he: 'דָּנִי הַבַּלָּשׁ. בְּכָל מִלָּה מִסְתַּתֵּר סוֹד — בּוֹאוּ נִמְצָא אוֹתוֹ!', fr: 'Dans chaque mot se cache un secret — trouvons-le ensemble !' },
-    { id: 'rashi-yosef', he: 'יוֹסֵף הַנַּגָּן. כְּשֶׁשָּׁרִים בְּשִׂמְחָה, הָעִבְרִית נִכְנֶסֶת לַלֵּב!', fr: 'Quand on chante avec joie, l’hébreu reste gravé dans le cœur !' },
-    { id: 'rashi-yehuda', he: 'יְהוּדָה הַסַּיָּר. עִם מַצְפֵּן טוֹב וְעִבְרִית בְּרוּרָה לֹא הוֹלְכִים לְאִבּוּד!', fr: 'Avec une bonne boussole et un bel hébreu, on ne se perd jamais !' },
-    { id: 'rashi-shmuel', he: 'שְׁמוּאֵל הַסּוֹפֵר. אוֹת אַחַת שֶׁל תּוֹרָה מְאִירָה אֶת כָּל הַיּוֹם!', fr: 'Une seule lettre de Torah illumine toute la journée !' },
-    { id: 'rashi-ariel', he: 'אֲרִיאֵל הַמַּמְצִיא. כְּשֶׁמְּחַבְּרִים מִלָּה לְמִלָּה בְּדִיּוּק — הַמְּכוֹנָה עוֹבֶדֶת!', fr: 'Quand chaque mot est à sa place, toute la phrase s’allume !' },
-    { id: 'rashi-eitan', he: 'אֵיתָן שׁוֹמֵר הַגְּנִיזָה. יַחַד, כָּל חֲבוּרַת רַשִׁ״י פּוֹתֶרֶת כָּל תַּעֲלוּמָה!', fr: 'Ensemble, le club Rashi résout même les plus grands mystères !' },
+    { id: 'rashi-dani', fr: 'Dans chaque mot se cache un secret — trouvons-le ensemble !' },
+    { id: 'rashi-yosef', fr: 'Quand on chante avec joie, l’hébreu reste gravé dans le cœur !' },
+    { id: 'rashi-yehuda', fr: 'Avec une bonne boussole et un bel hébreu, on ne se perd jamais !' },
+    { id: 'rashi-shmuel', fr: 'Une seule lettre de Torah illumine toute la journée !' },
+    { id: 'rashi-ariel', fr: 'Quand chaque mot est à sa place, toute la phrase s’allume !' },
+    { id: 'rashi-eitan', fr: 'Ensemble, le club Rashi résout même les plus grands mystères !' },
   ];
   for (const h of rashiHeroTracks) {
-    addItem(h.id, h.he, 'male', { plain: true });
     addFrench(h.id, h.fr);
   }
 
-  // 7. Rashi Club Comic Panels (all active episodes × 3 panels, male Hebrew voice for boys' club)
+  // 7. Rashi Club Comic Panels & Challenges (French only)
   for (const ep of RASHI_EPISODES) {
     ep.panels.forEach((panel, pIdx) => {
-      addItem(`${ep.id}_p${pIdx}`, panel.bubbleNikud, 'male', { plain: true });
       if (panel.hintFr) {
         addFrench(`${ep.id}_p${pIdx}`, panel.hintFr);
+      }
+    });
+    ep.challenges.forEach((ch, cIdx) => {
+      if (ch.explanationFr) {
+        addFrench(`${ep.id}_c${cIdx}`, ch.explanationFr);
       }
     });
   }
