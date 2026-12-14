@@ -15,13 +15,13 @@ import type {
   AudioPrefs,
   AvatarConfig,
   BaseAvatarId,
+  Classroom,
   HolidayKey,
   MasteryAxes,
   RashiHeroId,
   SagaCampaignId,
   StudentProfile,
   StudentSessionCheckpoint,
-  TeacherProfile,
   TeacherVoucherDefinition,
   WearableHatId,
   WearableScarfId,
@@ -29,17 +29,32 @@ import type {
 } from './types/models';
 import {
   addClassPointAward,
+  buildEmptyDatabase,
+  cloudStaffToTeacherProfile,
   completeStoryEpisode,
+  hydrateCloudClassroom,
+  hydrateCloudStudent,
+  hydrateDatabase,
   loadDatabase,
-  loadLastActiveStudentId,
+  queueSchoolCloudSync,
+  queueStudentCloudSync,
   recordGateChallengeOutcome,
   recordPracticeResult,
   saveDatabase,
-  saveLastActiveStudentId,
   saveStudentCheckpoint,
+  sessionUserToTeacherProfile,
   unlockRashiHero,
   updateStudent,
 } from './services/dataStore';
+import {
+  fetchAdminClassrooms,
+  fetchAdminStaff,
+  fetchAuthMe,
+  fetchSchoolState,
+  logoutCloudSession,
+  type CloudSessionUser,
+} from './services/cloudApi';
+import { g } from './data/i18nGender';
 import { getShelfItemsByTier, SHELF_TIER_META, type ShopItem } from './data/shopCatalog';
 import { PASSAGES_BANK } from './data/passagesBank';
 import {
@@ -148,22 +163,16 @@ function routeToCheckpoint(r: ActiveGameRoute): StudentSessionCheckpoint {
 
 export function App() {
   const [db, setDb] = useState<AppDatabase>(() => loadDatabase());
-  const [activeStudentId, setActiveStudentId] = useState<string | null>(() => {
-    const initialDb = loadDatabase();
-    const lastId = loadLastActiveStudentId();
-    return initialDb.students.some((s) => s.id === lastId) ? lastId : null;
-  });
+  const [authBootLoading, setAuthBootLoading] = useState(true);
+  const [systemInitialized, setSystemInitialized] = useState<boolean | null>(null);
+  const [cloudUser, setCloudUser] = useState<CloudSessionUser | null>(null);
+  const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
   const [activeTeacherId, setActiveTeacherId] = useState<string | null>(null);
-  const [route, setRoute] = useState<ActiveGameRoute>(() => {
-    const initialDb = loadDatabase();
-    const lastId = loadLastActiveStudentId();
-    const stu = initialDb.students.find((s) => s.id === lastId);
-    return checkpointToRoute(stu?.savedCheckpoint);
-  });
+  const [route, setRoute] = useState<ActiveGameRoute>({ view: 'map' });
   const [rewardToast, setRewardToast] = useState<{ coins: number; text: string } | null>(null);
   const [previewHolidayOverride, setPreviewHolidayOverride] = useState<HolidayKey | null>(null);
 
-  // Teacher Full Inspection Mode
+  // Teacher Inspection Mode (available ONLY after staff authentication)
   const [teacherInspectorMode, setTeacherInspectorMode] = useState(false);
   const [teacherUnlockedAll, setTeacherUnlockedAll] = useState(false);
   const [forcePlacementPreview, setForcePlacementPreview] = useState(false);
@@ -186,8 +195,149 @@ export function App() {
     ? db.classrooms.find((c) => c.id === activeStudent.classId)
     : undefined;
 
+  const hydrateStaffWorkspace = async (user: CloudSessionUser, schoolName?: string) => {
+    const [classroomsRes, schoolStateRes, staffRes] = await Promise.all([
+      fetchAdminClassrooms(),
+      fetchSchoolState().catch(() => ({ state: {} as Record<string, unknown> })),
+      user.role === 'super_admin' || user.role === 'school_admin'
+        ? fetchAdminStaff().catch(() => ({ staff: [] }))
+        : Promise.resolve({ staff: [] }),
+    ]);
+
+    const classrooms = classroomsRes.classrooms.map(hydrateCloudClassroom);
+    const classById = new Map(classrooms.map((c) => [c.id, c]));
+    const students = classroomsRes.students.map((s) =>
+      hydrateCloudStudent(s, classById.get(s.classroomId))
+    );
+    const staffProfiles = staffRes.staff.map(cloudStaffToTeacherProfile);
+    const selfProfile = sessionUserToTeacherProfile(
+      user,
+      classrooms.map((c) => c.id)
+    );
+    const teachers = staffProfiles.some((t) => t.id === selfProfile.id)
+      ? staffProfiles.map((t) => (t.id === selfProfile.id ? { ...t, classIds: selfProfile.classIds } : t))
+      : [selfProfile, ...staffProfiles];
+
+    const shared = (schoolStateRes.state || {}) as Partial<AppDatabase>;
+    const hydrated = hydrateDatabase({
+      ...buildEmptyDatabase(schoolName || db.school.name),
+      ...shared,
+      school: {
+        id: user.schoolId,
+        name: schoolName || db.school.name,
+        stream: 'תתמ"ד',
+        activeGrades: ['א', 'ב', 'ג', 'ד', 'ה', 'ו'],
+      },
+      classrooms,
+      teachers,
+      students,
+    });
+
+    setDb(saveDatabase(hydrated));
+    setCloudUser(user);
+    setActiveStudentId(null);
+    setActiveTeacherId(selfProfile.id);
+  };
+
+  const hydrateStudentWorkspace = async (
+    user: CloudSessionUser,
+    classroom: Classroom,
+    student: StudentProfile,
+    schoolName?: string
+  ) => {
+    const schoolStateRes = await fetchSchoolState().catch(() => ({
+      state: {} as Record<string, unknown>,
+    }));
+    const shared = (schoolStateRes.state || {}) as Partial<AppDatabase>;
+    const hydrated = hydrateDatabase({
+      ...buildEmptyDatabase(schoolName || db.school.name),
+      ...shared,
+      school: {
+        id: user.schoolId,
+        name: schoolName || db.school.name,
+        stream: 'תתמ"ד',
+        activeGrades: ['א', 'ב', 'ג', 'ד', 'ה', 'ו'],
+      },
+      classrooms: [classroom],
+      teachers: [],
+      students: [student],
+    });
+    const hydratedStudent = hydrated.students[0] || student;
+    setDb(saveDatabase(hydrated));
+    setCloudUser(user);
+    setActiveTeacherId(null);
+    setForcePlacementPreview(false);
+    setActiveStudentId(hydratedStudent.id);
+    const restoredRoute = checkpointToRoute(hydratedStudent.savedCheckpoint);
+    setRoute(restoredRoute);
+    if (hydratedStudent.savedCheckpoint && hydratedStudent.savedCheckpoint.view !== 'map') {
+      setRewardToast({
+        coins: 0,
+        text: g(
+          `ברוך השב! המשכנו אוטומטית מנקודת העצירה שלך: ${hydratedStudent.savedCheckpoint.labelHe}`,
+          `ברוכה השבה! המשכנו אוטומטית מנקודת העצירה שלך: ${hydratedStudent.savedCheckpoint.labelHe}`,
+          hydratedStudent.gender
+        ),
+      });
+    } else {
+      setRewardToast(null);
+    }
+  };
+
+  // Restore active Cloudflare D1 session on page load
+  useEffect(() => {
+    let active = true;
+    void fetchAuthMe()
+      .then(async (me) => {
+        if (!active) return;
+        setSystemInitialized(me.initialized);
+        if (me.school?.name) {
+          setDb((prev) => ({
+            ...prev,
+            school: { ...prev.school, id: me.school.id, name: me.school.name },
+          }));
+        }
+        if (me.authenticated && me.user) {
+          if (me.user.subjectType === 'staff') {
+            await hydrateStaffWorkspace(me.user, me.school?.name);
+          } else if (me.user.subjectType === 'student' && me.classroom && me.student) {
+            const cls = hydrateCloudClassroom(me.classroom);
+            const stu = hydrateCloudStudent(me.student, cls);
+            await hydrateStudentWorkspace(me.user, cls, stu, me.school?.name);
+          }
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setSystemInitialized(null);
+      })
+      .finally(() => {
+        if (active) setAuthBootLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleUpdateDb = (nextDb: AppDatabase) => {
-    setDb(saveDatabase(nextDb));
+    const saved = saveDatabase(nextDb);
+    setDb(saved);
+
+    if (cloudUser?.subjectType === 'student' && activeStudentId) {
+      const updatedStu = saved.students.find((s) => s.id === activeStudentId);
+      if (updatedStu) {
+        queueStudentCloudSync(updatedStu);
+      }
+    } else if (cloudUser?.subjectType === 'staff') {
+      if (activeStudentId) {
+        const updatedStu = saved.students.find((s) => s.id === activeStudentId);
+        if (updatedStu) {
+          queueStudentCloudSync(updatedStu, updatedStu.id);
+        }
+      }
+      queueSchoolCloudSync(saved);
+    }
   };
 
   // Quick speed picker (InlineSpeedPicker) → persist chosen read-aloud speed on the active student
@@ -209,7 +359,6 @@ export function App() {
   useEffect(() => {
     if (!activeStudentId || activeTeacherId) return;
     const cp = routeToCheckpoint(route);
-    saveLastActiveStudentId(activeStudentId);
     setDb((prev) => {
       const target = prev.students.find((s) => s.id === activeStudentId);
       if (!target) return prev;
@@ -219,9 +368,17 @@ export function App() {
       ) {
         return prev;
       }
-      return saveStudentCheckpoint(prev, activeStudentId, cp);
+      const next = saveStudentCheckpoint(prev, activeStudentId, cp);
+      const updatedStu = next.students.find((s) => s.id === activeStudentId);
+      if (updatedStu && cloudUser) {
+        queueStudentCloudSync(
+          updatedStu,
+          cloudUser.subjectType === 'staff' ? updatedStu.id : undefined
+        );
+      }
+      return next;
     });
-  }, [activeStudentId, activeTeacherId, route]);
+  }, [activeStudentId, activeTeacherId, route, cloudUser]);
 
   // Browser Back button + close tab protection while in student session
   useEffect(() => {
@@ -246,7 +403,14 @@ export function App() {
     };
 
     const handleVisibilitySave = () => {
-      saveLastActiveStudentId(activeStudentId);
+      const stu = db.students.find((s) => s.id === activeStudentId);
+      if (stu && cloudUser) {
+        queueStudentCloudSync(
+          stu,
+          cloudUser.subjectType === 'staff' ? stu.id : undefined,
+          true
+        );
+      }
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -257,7 +421,7 @@ export function App() {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('pagehide', handleVisibilitySave);
     };
-  }, [activeStudentId, activeTeacherId, teacherInspectorMode]);
+  }, [activeStudentId, activeTeacherId, teacherInspectorMode, db.students, cloudUser]);
 
   const navigateWithSave = (nextRoute: ActiveGameRoute) => {
     stopSpeech();
@@ -271,27 +435,13 @@ export function App() {
     setActiveTeacherId(null);
     setForcePlacementPreview(false);
     setActiveStudentId(stu.id);
-    saveLastActiveStudentId(stu.id);
     const restoredRoute = checkpointToRoute(stu.savedCheckpoint);
     setRoute(restoredRoute);
-    if (stu.savedCheckpoint && stu.savedCheckpoint.view !== 'map') {
-      setRewardToast({
-        coins: 0,
-        text: `ברוך השב! המשכנו אוטומטית מנקודת העצירה שלך: ${stu.savedCheckpoint.labelHe}`,
-      });
-    } else {
-      setRewardToast(null);
-    }
-  };
-
-  const handleTeacherLogin = (teacher: TeacherProfile) => {
-    stopSpeech();
-    setActiveStudentId(null);
-    saveLastActiveStudentId(null);
-    setActiveTeacherId(teacher.id);
+    setRewardToast(null);
   };
 
   const startInspectorMode = () => {
+    if (cloudUser?.subjectType !== 'staff') return;
     stopSpeech();
     setTeacherInspectorMode(true);
     setTeacherUnlockedAll(true);
@@ -309,21 +459,38 @@ export function App() {
     if (activeStudentId) {
       const next = saveStudentCheckpoint(db, activeStudentId, routeToCheckpoint(route));
       setDb(next);
+      const stu = next.students.find((s) => s.id === activeStudentId);
+      if (stu && cloudUser) {
+        queueStudentCloudSync(
+          stu,
+          cloudUser.subjectType === 'staff' ? stu.id : undefined,
+          true
+        );
+      }
     }
-    saveLastActiveStudentId(null);
     if (exitDialogRef.current?.open) {
       exitDialogRef.current.close();
     }
+    void logoutCloudSession().catch(() => {});
+    setCloudUser(null);
     setActiveStudentId(null);
     setActiveTeacherId(null);
     setTeacherInspectorMode(false);
+    setTeacherUnlockedAll(false);
     setForcePlacementPreview(false);
     setRoute({ view: 'map' });
     setRewardToast(null);
   };
 
   const requestStudentExit = () => {
-    if (teacherInspectorMode) {
+    if (teacherInspectorMode || cloudUser?.subjectType === 'staff') {
+      if (cloudUser?.subjectType === 'staff') {
+        stopSpeech();
+        setTeacherInspectorMode(false);
+        setActiveStudentId(null);
+        setActiveTeacherId(cloudUser.subjectId);
+        return;
+      }
       performConfirmedLogout();
       return;
     }
@@ -467,7 +634,16 @@ export function App() {
 
         <button
           type="button"
-          onClick={performConfirmedLogout}
+          onClick={() => {
+            if (cloudUser?.subjectType === 'staff') {
+              stopSpeech();
+              setTeacherInspectorMode(false);
+              setActiveStudentId(null);
+              setActiveTeacherId(cloudUser.subjectId);
+            } else {
+              performConfirmedLogout();
+            }
+          }}
           style={{
             background: '#991B1B',
             color: '#FFFFFF',
@@ -484,6 +660,19 @@ export function App() {
       </div>
     );
   };
+
+  if (authBootLoading) {
+    return (
+      <div style={{ minBlockSize: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+        <div className="game-card" style={{ textAlign: 'center', maxWidth: 360 }}>
+          <HoopoeMascot size={72} mood="happy" />
+          <p style={{ fontWeight: 700, color: 'var(--teal-dark)', margin: '0.75rem 0 0' }}>
+            טוען את מסע לשון הקודש...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (activeTeacher) {
     if (activeTeacher.role === 'ulpan_teacher') {
@@ -517,6 +706,11 @@ export function App() {
           previewHolidayOverride={previewHolidayOverride}
           onSetPreviewHoliday={setPreviewHolidayOverride}
           onUpdateDb={handleUpdateDb}
+          onRefreshCloudData={async () => {
+            if (cloudUser?.subjectType === 'staff') {
+              await hydrateStaffWorkspace(cloudUser, db.school.name);
+            }
+          }}
           onLogout={performConfirmedLogout}
           onEnterTeacherInspector={startInspectorMode}
           onPreviewStudentMode={(stu) => handleStudentLogin(stu)}
@@ -528,11 +722,15 @@ export function App() {
   if (!activeStudent) {
     return (
       <AuthScreen
-        db={db}
-        onUpdateDb={handleUpdateDb}
-        onStudentLogin={handleStudentLogin}
-        onTeacherLogin={handleTeacherLogin}
-        onEnterTeacherInspector={startInspectorMode}
+        schoolName={db.school.name}
+        initialInitialized={systemInitialized}
+        onStudentAuthenticated={({ user, classroom, student }) => {
+          void hydrateStudentWorkspace(user, classroom, student, db.school.name);
+        }}
+        onStaffAuthenticated={(user) => {
+          setSystemInitialized(true);
+          void hydrateStaffWorkspace(user, db.school.name);
+        }}
       />
     );
   }
@@ -886,21 +1084,25 @@ export function App() {
               פִּינַת הָאוּלְפָּן (בּוֹנוּס)
             </button>
           )}
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', marginBlock: '0.4rem' }} />
-          <button
-            type="button"
-            className="btn-soft"
-            style={{ justifyContent: 'flex-start', fontSize: '0.86rem' }}
-            onClick={() => {
-              stopSpeech();
-              setActiveStudentId(null);
-              saveLastActiveStudentId(null);
-              setActiveTeacherId(db.teachers[0]?.id || 'teacher-1');
-            }}
-          >
-            <UserCog size={17} aria-hidden="true" />
-            מעבר ללוח המורה
-          </button>
+          {cloudUser?.subjectType === 'staff' && (
+            <>
+              <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', marginBlock: '0.4rem' }} />
+              <button
+                type="button"
+                className="btn-soft"
+                style={{ justifyContent: 'flex-start', fontSize: '0.86rem' }}
+                onClick={() => {
+                  stopSpeech();
+                  setTeacherInspectorMode(false);
+                  setActiveStudentId(null);
+                  setActiveTeacherId(cloudUser.subjectId);
+                }}
+              >
+                <UserCog size={17} aria-hidden="true" />
+                חזרה ללוח המורה
+              </button>
+            </>
+          )}
         </aside>
 
         {/* Active View */}
@@ -1176,10 +1378,18 @@ export function App() {
         <div style={{ padding: '1.5rem', textAlign: 'center' }}>
           <HoopoeMascot size={74} mood="encouraging" />
           <h2 id="exit-dialog-title" className="nikud-text" style={{ fontSize: '1.35rem', color: 'var(--teal-dark)', marginTop: '0.6rem' }}>
-            הַאִם אַתָּה בָּטוּחַ שֶׁבָּרְצוֹנְךָ לָצֵאת מֵהָאֲפְּלִיקַצְיָה?
+            {g(
+              'הַאִם אַתָּה בָּטוּחַ שֶׁבָּרְצוֹנְךָ לָצֵאת מֵהָאֲפְּלִיקַצְיָה?',
+              'הַאִם אַתְּ בְּטוּחָה שֶׁבָּרְצוֹנֵךְ לָצֵאת מֵהָאֲפְּלִיקַצְיָה?',
+              activeStudent.gender
+            )}
           </h2>
           <p className="nikud-text" style={{ color: 'var(--text-muted)', margin: '0.5rem 0 0.85rem', lineHeight: 1.55 }}>
-            כָּל מָה שֶׁעָשִׂיתָ נִשְׁמַר אוֹטוֹמָטִית! כְּשֶׁתִּכָּנֵס שׁוּב תַּחְזֹר בְּדִיּוּק לְאוֹתָהּ נְקֻדָּה ({describeRouteLabelHe(route)}).
+            {g(
+              `כָּל מָה שֶׁעָשִׂיתָ נִשְׁמַר אוֹטוֹמָטִית! כְּשֶׁתִּכָּנֵס שׁוּב תַּחְזֹר בְּדִיּוּק לְאוֹתָהּ נְקֻדָּה (${describeRouteLabelHe(route)}).`,
+              `כָּל מָה שֶׁעָשִׂית נִשְׁמַר אוֹטוֹמָטִית! כְּשֶׁתִּכָּנְסִי שׁוּב תַּחְזְרִי בְּדִיּוּק לְאוֹתָהּ נְקֻדָּה (${describeRouteLabelHe(route)}).`,
+              activeStudent.gender
+            )}
           </p>
 
           <div style={{ marginBottom: '1.1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
@@ -1205,7 +1415,9 @@ export function App() {
               }}
             >
               {isExitFrPlaying ? <Square size={15} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-              {isExitFrPlaying ? 'מנגן — לחץ לעצירה ⏹' : '🇫🇷 שמע הסבר יציאה בצרפתית 🔊'}
+              {isExitFrPlaying
+                ? g('מנגן — לחץ לעצירה ⏹', 'מנגן — לחצי לעצירה ⏹', activeStudent.gender)
+                : g('🇫🇷 שמע הסבר יציאה בצרפתית 🔊', '🇫🇷 שמעי הסבר יציאה בצרפתית 🔊', activeStudent.gender)}
             </button>
           </div>
 
@@ -1218,14 +1430,14 @@ export function App() {
                 exitDialogRef.current?.close();
               }}
             >
-              הִשָּׁאֵר וְהַמְשֵׁךְ לְתַרְגֵּל
+              {g('הִשָּׁאֵר וְהַמְשֵׁךְ לְתַרְגֵּל', 'הִשָּׁאֲרִי וְהַמְשִׁיכִי לְתַרְגֵּל', activeStudent.gender)}
             </button>
             <button
               type="button"
               className="btn-gold"
               onClick={performConfirmedLogout}
             >
-              💾 שְׁמוֹר וְצֵא
+              {g('💾 שְׁמוֹר וְצֵא', '💾 שִׁמְרִי וּצְאִי', activeStudent.gender)}
             </button>
           </div>
         </div>

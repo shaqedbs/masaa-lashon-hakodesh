@@ -1,8 +1,10 @@
 export type GradeLevel = 'א' | 'ב' | 'ג' | 'ד' | 'ה' | 'ו';
 export type ClassNumber = 1 | 2 | 3;
 export type ChumashName = 'בראשית' | 'שמות' | 'ויקרא' | 'במדבר' | 'דברים';
-export type UserRole = 'student' | 'teacher' | 'ulpan_teacher' | 'principal';
+export type CloudStaffRole = 'super_admin' | 'school_admin' | 'teacher';
+export type UserRole = 'student' | 'teacher' | 'ulpan_teacher' | 'school_admin' | 'super_admin' | 'principal';
 export type Gender = 'male' | 'female';
+export type GenderTrack = 'boys' | 'girls' | 'mixed';
 export type AgeSkin = 'young' | 'older';
 export type StationNumber = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -107,10 +109,12 @@ export interface School {
 export interface Classroom {
   id: string;
   schoolId: string;
-  code: string; // e.g., 'B1', 'D1'
+  name?: string;
+  code: string; // e.g., 'B1', 'D1' (maps to D1 join_code)
   grade: GradeLevel;
+  gradeLabel?: string;
   classNumber: ClassNumber;
-  genderTrack: 'boys' | 'girls';
+  genderTrack: GenderTrack;
   chumash: ChumashName;
   teacherId: string;
   enabled: boolean;
@@ -122,7 +126,9 @@ export interface TeacherProfile {
   schoolId: string;
   name: string;
   email: string;
-  role: 'teacher' | 'ulpan_teacher' | 'principal';
+  role: 'super_admin' | 'school_admin' | 'teacher' | 'ulpan_teacher' | 'principal';
+  cloudRole?: CloudStaffRole;
+  staffSpecialty?: 'homeroom' | 'ulpan' | 'admin';
   classIds: string[];
   ulpanGroupIds?: string[];
 }
@@ -248,7 +254,6 @@ export interface StudentProfile {
   gender: Gender;
   pinHash: string;
   pinType: 'digits' | 'symbols';
-  pinPlain?: string; // Stored only in Demo Mode for quick teacher inspection; wiped in production launch
   ageSkin: AgeSkin;
   frenchLiteracy: FrenchLiteracy;
   ulpanStage: UlpanStage;

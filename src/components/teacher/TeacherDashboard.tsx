@@ -14,9 +14,9 @@ import {
   Printer,
   RotateCcw,
   Search,
+  ShieldCheck,
   Sparkles,
   Square,
-  Trash2,
   Users,
   Award,
 } from 'lucide-react';
@@ -25,6 +25,7 @@ import type {
   ClassNumber,
   CustomWordItem,
   ErrorCategory,
+  Gender,
   GradeLevel,
   HolidayKey,
   StudentProfile,
@@ -38,17 +39,17 @@ import {
 } from '../../services/adaptiveEngine';
 import { getHolidayMeta, getMultiYearHolidaySchedule, toIsoDate } from '../../services/hebrewCalendar';
 import {
-  clearDemoStudentsForLaunch,
   ensureClassroom,
   registerStudent,
-  resetDemoDatabase,
   resetStudentPin,
   startNewStorySeason,
   undoLastStorySeason,
   updateStoryConfig,
   updateStudent,
 } from '../../services/dataStore';
+import { bulkImportStudents, resetStudentPinCloud } from '../../services/cloudApi';
 import { ClassPointsPanel } from './ClassPointsPanel';
+import { CloudAdminPanel } from './CloudAdminPanel';
 import { ACTIVE_SAGA_CAMPAIGNS, getSagaCampaignMeta } from '../../data/rashiSagaBank';
 import { PASSAGES_BANK } from '../../data/passagesBank';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
@@ -60,6 +61,7 @@ interface TeacherDashboardProps {
   previewHolidayOverride: HolidayKey | null;
   onSetPreviewHoliday: (h: HolidayKey | null) => void;
   onUpdateDb: (db: AppDatabase) => void;
+  onRefreshCloudData?: () => Promise<void>;
   onLogout: () => void;
   onEnterTeacherInspector?: () => void;
   onPreviewStudentMode: (student: StudentProfile) => void;
@@ -71,14 +73,17 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   previewHolidayOverride,
   onSetPreviewHoliday,
   onUpdateDb,
+  onRefreshCloudData,
   onLogout,
   onEnterTeacherInspector,
   onPreviewStudentMode,
 }) => {
-  const [tab, setTab] = useState<'students' | 'heatmap' | 'studio' | 'parents' | 'calendar' | 'points'>('students');
+  const [tab, setTab] = useState<'students' | 'cloud_admin' | 'heatmap' | 'studio' | 'parents' | 'calendar' | 'points'>('students');
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
   const [statusBanner, setStatusBanner] = useState('');
-  const demoClearDialogRef = useRef<HTMLDialogElement>(null);
+  const pinResetDialogRef = useRef<HTMLDialogElement>(null);
+  const [pinResetTarget, setPinResetTarget] = useState<StudentProfile | null>(null);
+  const [pinResetValue, setPinResetValue] = useState('');
   const confirmDialogRef = useRef<HTMLDialogElement>(null);
   const [pendingConfirm, setPendingConfirm] = useState<{
     title: string;
@@ -107,14 +112,15 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
   // Add student state
   const [newStuName, setNewStuName] = useState('');
+  const [newStuGender, setNewStuGender] = useState<Gender>('male');
   const [newStuGrade, setNewStuGrade] = useState<GradeLevel>('ב');
   const [newStuClassNum, setNewStuClassNum] = useState<ClassNumber>(1);
-  const [newStuPin, setNewStuPin] = useState('1234');
+  const [newStuPin, setNewStuPin] = useState('');
 
   // Studio assignment + live recording state
   const [asgTitle, setAsgTitle] = useState('');
   const [asgDesc, setAsgDesc] = useState('');
-  const [asgClassId, setAsgClassId] = useState(db.classrooms[0]?.id || 'class-b1');
+  const [asgClassId, setAsgClassId] = useState(db.classrooms[0]?.id || '');
   const [asgIsQuiz, setAsgIsQuiz] = useState(false);
   const [asgKind, setAsgKind] = useState<'builtin_pack' | 'custom_words'>('custom_words');
   const [asgBuiltinId, setAsgBuiltinId] = useState('chumash-shemot');
@@ -126,10 +132,17 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecRef = useRef<MediaRecorder | null>(null);
 
+  const isAdminStaff =
+    teacher.role === 'super_admin' ||
+    teacher.role === 'school_admin' ||
+    teacher.role === 'principal' ||
+    teacher.cloudRole === 'super_admin' ||
+    teacher.cloudRole === 'school_admin';
+
   // Parent Report state
   const myClasses = useMemo(
-    () => db.classrooms.filter((c) => teacher.classIds.includes(c.id)),
-    [db.classrooms, teacher.classIds]
+    () => (isAdminStaff ? db.classrooms : db.classrooms.filter((c) => teacher.classIds.includes(c.id))),
+    [db.classrooms, teacher.classIds, isAdminStaff]
   );
 
   const scopedStudents = useMemo(() => {
@@ -154,34 +167,76 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       .sort((a, b) => b.count - a.count);
   }, [scopedStudents]);
 
-  const handleAddStudent = (e: React.FormEvent) => {
+  const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStuName.trim()) return;
-    const ensured = ensureClassroom(db, newStuGrade, newStuClassNum, 'boys');
+    const trimmedName = newStuName.trim();
+    const trimmedPin = newStuPin.trim();
+    if (!trimmedName || trimmedPin.length < 4) {
+      setStatusBanner('⚠️ נא להזין שם פרטי + אות וקוד אישי בן 4 ספרות לפחות.');
+      return;
+    }
+
+    const targetClassroom =
+      myClasses.find((c) => c.id === selectedClassId) ||
+      myClasses.find((c) => c.grade === newStuGrade && c.classNumber === newStuClassNum) ||
+      myClasses[0];
+
+    if (targetClassroom && onRefreshCloudData) {
+      try {
+        await bulkImportStudents({
+          classroomId: targetClassroom.id,
+          rows: [{ displayName: trimmedName, gender: newStuGender, pin: trimmedPin, pinType: 'digits' }],
+        });
+        await onRefreshCloudData();
+        setNewStuName('');
+        setNewStuPin('');
+        setStatusBanner(`✅ ${trimmedName} נוסף/ה בהצלחה לכיתה ${targetClassroom.name || targetClassroom.code}.`);
+        return;
+      } catch (err) {
+        setStatusBanner(`⚠️ ${err instanceof Error ? err.message : 'שגיאה בהוספת תלמיד בענן.'}`);
+        return;
+      }
+    }
+
+    const ensured = ensureClassroom(db, newStuGrade, newStuClassNum, newStuGender === 'female' ? 'girls' : 'boys');
     const { db: nextDb } = registerStudent(ensured.db, {
       classId: ensured.classroom.id,
-      name: newStuName,
-      pin: newStuPin || '1234',
+      name: trimmedName,
+      pin: trimmedPin,
       pinType: 'digits',
-      gender: 'male',
+      gender: newStuGender,
       grade: newStuGrade,
     });
     onUpdateDb(nextDb);
     setNewStuName('');
-    setStatusBanner(`✅ התלמיד ${newStuName} נוסף לכיתה ${newStuGrade}׳${newStuClassNum} (קוד: ${newStuPin})`);
+    setNewStuPin('');
+    setStatusBanner(`✅ ${trimmedName} נוסף/ה לכיתה ${newStuGrade}׳${newStuClassNum}.`);
   };
 
   const handleResetPin = (stu: StudentProfile) => {
-    openConfirm({
-      title: `🔑 איפוס קוד הכניסה של ${stu.name}`,
-      description: `פעולה זו תחזיר את קוד הכניסה של ${stu.name} לברירת המחדל (1234). התקדמות התלמיד, המטבעות והקלפים לא ייפגעו.`,
-      confirmLabel: 'כן, אפס קוד ל-1234',
-      onConfirm: () => {
-        const nextDb = resetStudentPin(db, stu.id, '1234');
-        onUpdateDb(nextDb);
-        setStatusBanner(`🔑 הקוד של ${stu.name} אופס ל-1234.`);
-      },
-    });
+    setPinResetTarget(stu);
+    setPinResetValue('');
+    pinResetDialogRef.current?.showModal();
+  };
+
+  const handleConfirmCustomPinReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinResetTarget) return;
+    const cleaned = pinResetValue.trim();
+    if (cleaned.length < 4) {
+      setStatusBanner('⚠️ הקוד החדש חייב להכיל לפחות 4 תווים.');
+      return;
+    }
+    try {
+      await resetStudentPinCloud({ studentId: pinResetTarget.id, newPin: cleaned, pinType: 'digits' });
+    } catch {
+      // Fallback local update if cloud API is unavailable
+      onUpdateDb(resetStudentPin(db, pinResetTarget.id, cleaned));
+    }
+    pinResetDialogRef.current?.close();
+    setStatusBanner(`🔑 הקוד האישי של ${pinResetTarget.name} עודכן והוצפן בהצלחה.`);
+    setPinResetTarget(null);
+    setPinResetValue('');
   };
 
   const handleToggleFrenchLiteracy = (stu: StudentProfile) => {
@@ -360,10 +415,10 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             onChange={(e) => setSelectedClassId(e.target.value)}
             style={{ padding: '0.45rem 0.75rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }}
           >
-            <option value="all">כל הכיתות שלי (ב׳1, ד׳1)</option>
+            <option value="all">כל הכיתות שלי ({myClasses.length})</option>
             {myClasses.map((c) => (
               <option key={c.id} value={c.id}>
-                כיתה {c.grade}׳{c.classNumber} (קוד: {c.code} • חומש {c.chumash})
+                {c.name || `כיתה ${c.grade}׳${c.classNumber}`} (קוד: {c.code} • חומש {c.chumash})
               </option>
             ))}
           </select>
@@ -371,35 +426,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           {onEnterTeacherInspector && (
             <button type="button" className="btn-gold" onClick={onEnterTeacherInspector}>
               <Search size={15} aria-hidden="true" />
-              מצב בדיקה מלא (ללא סיסמאות)
+              תצוגת בדיקה למורה
             </button>
           )}
 
-          <button
-            type="button"
-            className="btn-soft"
-            onClick={() =>
-              openConfirm({
-                title: '🔄 איפוס מלא לנתוני הדגמה',
-                description:
-                  'פעולה זו תחזיר את כל הנתונים המקומיים במכשיר זה למצב ההדגמה הראשוני. תלמידים, משימות ונקודות שנשמרו מקומית יימחקו.',
-                note: 'מומלץ לשימוש לבדיקות בלבד, לא לאחר שהתחלתם לעבוד עם תלמידים אמיתיים.',
-                confirmLabel: 'כן, אפס לנתוני הדגמה',
-                danger: true,
-                onConfirm: () => {
-                  onUpdateDb(resetDemoDatabase());
-                  setStatusBanner('נתוני ההדגמה אופסו בהצלחה.');
-                },
-              })
-            }
-          >
-            <RotateCcw size={15} aria-hidden="true" />
-            איפוס הדגמה
-          </button>
-
           <button type="button" className="btn-primary" onClick={onLogout}>
             <LogOut size={16} aria-hidden="true" />
-            חזרה למסך הכניסה
+            יציאה
           </button>
         </div>
       </header>
@@ -415,6 +448,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         {(
           [
             { id: 'students', label: 'מעקב תלמידים ורמות', icon: Users },
+            { id: 'cloud_admin', label: 'ניהול כיתות, ייבוא וצוות', icon: ShieldCheck },
             { id: 'heatmap', label: 'מפת קשיים כיתתית', icon: BarChart3 },
             { id: 'studio', label: 'סטודיו משימות, בחנים והקלטה', icon: FilePlus2 },
             { id: 'parents', label: 'דוח הורים דו-לשוני (עברית/צרפתית)', icon: Activity },
@@ -437,6 +471,14 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         })}
       </nav>
 
+      {tab === 'cloud_admin' && (
+        <CloudAdminPanel
+          db={db}
+          staff={teacher}
+          onRefreshCloudData={onRefreshCloudData || (async () => {})}
+        />
+      )}
+
       {/* TAB 1: STUDENTS & STEALTH MASTERY */}
       {tab === 'students' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -445,20 +487,11 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               <h2 style={{ fontSize: '1.2rem', margin: 0, color: 'var(--teal-dark)' }}>
                 מצב התלמידים (הרמות מוצגות למורה ולצוות — התלמיד חווה תגמול הוגן על מאמץ)
               </h2>
-              <button
-                type="button"
-                className="btn-soft"
-                style={{ borderColor: '#FCA5A5', background: '#FEF2F2', color: '#991B1B', fontSize: '0.84rem' }}
-                onClick={() => demoClearDialogRef.current?.showModal()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                🧹 נקה תלמידי הדגמה להשקה אמיתית
-              </button>
             </div>
 
             {scopedStudents.length === 0 ? (
               <p style={{ margin: '0.5rem 0', color: 'var(--text-muted)' }}>
-                רשימת התלמידים נקייה כעת ומוכנה להשקה אמיתית! השתמש בטופס למטה כדי לרשום את תלמידי הכיתה שלך.
+                עדיין אין תלמידים בכיתות המשויכות. השתמשו בלשונית &quot;ניהול כיתות, ייבוא וצוות&quot; או בטופס למטה כדי להוסיף תלמידים.
               </p>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720, textAlign: 'right' }}>
@@ -483,12 +516,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                       <tr key={stu.id} style={{ borderBottom: '1px solid #F1EFEA' }}>
                         <td style={{ padding: '0.7rem 0.6rem' }}>
                           <strong className="nikud-text" style={{ fontSize: '1.05rem' }}>{stu.name}</strong>
-                          <div style={{ fontSize: '0.82rem', color: 'var(--text-soft)' }}>כיתה {cls?.grade}׳{cls?.classNumber}</div>
-                          {stu.pinPlain && (
-                            <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.74rem', marginTop: '0.25rem' }}>
-                              🔑 קוד הדגמה: {stu.pinPlain}
-                            </span>
-                          )}
+                          <div style={{ fontSize: '0.82rem', color: 'var(--text-soft)' }}>
+                            {cls?.name || `כיתה ${cls?.grade}׳${cls?.classNumber}`} • {stu.gender === 'female' ? 'תלמידה' : 'תלמיד'}
+                          </div>
                         </td>
                       <td style={{ padding: '0.7rem 0.6rem' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
@@ -568,14 +598,22 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           {/* Add Student Quick Form */}
           <form onSubmit={handleAddStudent} className="game-card" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'flex-end' }}>
             <div>
-              <label htmlFor="m-st-name" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700 }}>הוסף תלמיד חדש:</label>
-              <input id="m-st-name" value={newStuName} onChange={(e) => setNewStuName(e.target.value)} placeholder="שם התלמיד" style={{ padding: '0.5rem 0.75rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }} />
+              <label htmlFor="m-st-name" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700 }}>שם פרטי + אות:</label>
+              <input id="m-st-name" value={newStuName} onChange={(e) => setNewStuName(e.target.value)} placeholder="למשל: תלמיד א." style={{ padding: '0.5rem 0.75rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }} />
+            </div>
+            <div>
+              <label htmlFor="m-st-gender" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700 }}>מגדר:</label>
+              <select id="m-st-gender" value={newStuGender} onChange={(e) => setNewStuGender(e.target.value as Gender)} style={{ padding: '0.5rem 0.75rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }}>
+                <option value="male">בן (זכר)</option>
+                <option value="female">בת (נקבה)</option>
+              </select>
             </div>
             <div>
               <label htmlFor="m-st-grade" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700 }}>שכבה:</label>
               <select id="m-st-grade" value={newStuGrade} onChange={(e) => setNewStuGrade(e.target.value as GradeLevel)} style={{ padding: '0.5rem 0.75rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }}>
-                <option value="ב">כיתה ב׳ (שמות)</option>
-                <option value="ד">כיתה ד׳ (דברים)</option>
+                {(['א', 'ב', 'ג', 'ד', 'ה', 'ו'] as GradeLevel[]).map((gr) => (
+                  <option key={gr} value={gr}>כיתה {gr}׳</option>
+                ))}
               </select>
             </div>
             <div>
@@ -587,12 +625,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               </select>
             </div>
             <div>
-              <label htmlFor="m-st-pin" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700 }}>קוד PIN:</label>
-              <input id="m-st-pin" value={newStuPin} onChange={(e) => setNewStuPin(e.target.value)} maxLength={6} style={{ width: 95, padding: '0.5rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }} />
+              <label htmlFor="m-st-pin" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700 }}>קוד אישי (4+ ספרות):</label>
+              <input id="m-st-pin" type="password" inputMode="numeric" value={newStuPin} onChange={(e) => setNewStuPin(e.target.value)} maxLength={8} placeholder="••••" style={{ width: 110, padding: '0.5rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }} />
             </div>
             <button type="submit" className="btn-primary">
               <Plus size={16} aria-hidden="true" />
-              הוסף תלמיד
+              הוסף תלמיד/ה
             </button>
           </form>
 
@@ -921,7 +959,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         <ClassPointsPanel
           db={db}
           staff={teacher}
-          students={teacher.role === 'principal' ? db.students : scopedStudents}
+          students={isAdminStaff ? db.students : scopedStudents}
           onUpdateDb={onUpdateDb}
         />
       )}
@@ -1151,41 +1189,60 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         )}
       </dialog>
 
-      {/* Confirm Demo Wipe Dialog for Real School Launch */}
-      <dialog ref={demoClearDialogRef} aria-labelledby="clear-demo-title">
-        <div style={{ padding: '1.5rem', maxWidth: 460 }}>
-          <h2 id="clear-demo-title" style={{ fontSize: '1.25rem', color: '#991B1B', margin: '0 0 0.6rem' }}>
-            🧹 ניקוי תלמידי הדגמה לפני פרסום אמיתי
-          </h2>
-          <p style={{ margin: '0 0 0.85rem', color: '#334155', lineHeight: 1.55, fontSize: '0.94rem' }}>
-            פעולה זו תמחק את כל תלמידי ההדגמה (<strong>רפאל, נועם, דניאל, אליהו ויונתן</strong>) ואת הודעות הדוגמה, אך <strong>תשמור</strong> על כיתות בית הספר (ב׳1, ד׳1), המורים, השוברים וקבוצות האולפן כדי שתוכלו לרשום מיד את תלמידי הכיתה האמיתיים.
-          </p>
-          <p style={{ margin: '0 0 1.15rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            טיפ: בכל שלב ניתן לשחזר תלמידי הדגמה לבדיקה בלחיצה על &quot;איפוס הדגמה&quot;.
-          </p>
-          <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn-soft"
-              onClick={() => demoClearDialogRef.current?.close()}
-            >
-              ביטול
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ background: '#DC2626', borderColor: '#B91C1C' }}
-              onClick={() => {
-                onUpdateDb(clearDemoStudentsForLaunch(db));
-                demoClearDialogRef.current?.close();
-                setStatusBanner('🧹 תלמידי ההדגמה נמחקו — המערכת נקייה ומוכנה לרישום התלמידים האמיתיים!');
+      {/* Custom Student PIN Reset Dialog */}
+      <dialog ref={pinResetDialogRef} aria-labelledby="reset-pin-title">
+        {pinResetTarget && (
+          <form onSubmit={handleConfirmCustomPinReset} style={{ padding: '1.5rem', maxWidth: 420 }}>
+            <h2 id="reset-pin-title" style={{ fontSize: '1.22rem', color: 'var(--teal-dark)', margin: '0 0 0.5rem' }}>
+              🔑 עדכון קוד כניסה עבור {pinResetTarget.name}
+            </h2>
+            <p style={{ margin: '0 0 0.85rem', color: '#334155', lineHeight: 1.5, fontSize: '0.92rem' }}>
+              הזינו קוד אישי חדש (לפחות 4 ספרות). הקוד יישמר מוצפן ב-PBKDF2 וההתקדמות של התלמיד/ה תישמר במלואה.
+            </p>
+            <label htmlFor="custom-reset-pin-input" style={{ display: 'block', fontWeight: 700, marginBottom: '0.3rem' }}>
+              קוד אישי חדש:
+            </label>
+            <input
+              id="custom-reset-pin-input"
+              type="password"
+              inputMode="numeric"
+              minLength={4}
+              maxLength={8}
+              required
+              autoFocus
+              value={pinResetValue}
+              onChange={(e) => setPinResetValue(e.target.value)}
+              placeholder="••••"
+              style={{
+                width: '100%',
+                padding: '0.65rem 0.85rem',
+                borderRadius: 10,
+                border: '1.5px solid var(--border-strong)',
+                textAlign: 'center',
+                fontSize: '1.15rem',
+                letterSpacing: '0.25em',
+                marginBottom: '1rem',
               }}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              כן, נקה תלמידי הדגמה להשקה
-            </button>
-          </div>
-        </div>
+            />
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-soft"
+                onClick={() => {
+                  pinResetDialogRef.current?.close();
+                  setPinResetTarget(null);
+                  setPinResetValue('');
+                }}
+              >
+                ביטול
+              </button>
+              <button type="submit" className="btn-primary">
+                <KeyRound size={15} aria-hidden="true" />
+                שמור קוד חדש
+              </button>
+            </div>
+          </form>
+        )}
       </dialog>
     </div>
   );

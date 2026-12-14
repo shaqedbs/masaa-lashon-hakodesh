@@ -13,6 +13,8 @@ interface ClassPointsPanelProps {
 
 const QUICK_POINTS = [1, 2, 3, 5, 10];
 const ROLE_LABEL: Record<TeacherProfile['role'], string> = {
+  super_admin: 'מנהל מערכת',
+  school_admin: 'מנהל בית ספר',
   teacher: 'מחנך',
   ulpan_teacher: 'מורת אולפן',
   principal: 'מנהל',
@@ -41,12 +43,15 @@ export const ClassPointsPanel: React.FC<ClassPointsPanelProps> = ({ db, staff, s
   const studentById = useMemo(() => new Map(db.students.map((s) => [s.id, s])), [db.students]);
   const classById = useMemo(() => new Map(db.classrooms.map((c) => [c.id, c])), [db.classrooms]);
 
+  const isAdminStaff =
+    staff.role === 'super_admin' || staff.role === 'school_admin' || staff.role === 'principal';
+
   const visible = useMemo(() => {
     const all = db.classPointAwards || [];
-    if (staff.role === 'principal') return all;
+    if (isAdminStaff) return all;
     if (staff.role === 'teacher') return all.filter((a) => staff.classIds.includes(a.classId) || a.awardedByTeacherId === staff.id);
     return all.filter((a) => a.awardedByTeacherId === staff.id);
-  }, [db.classPointAwards, staff]);
+  }, [db.classPointAwards, staff, isAdminStaff]);
 
   const pending = visible.filter((a) => a.status === 'pending');
   const recorded = visible.filter((a) => a.status === 'recorded');
@@ -183,7 +188,7 @@ export const ClassPointsPanel: React.FC<ClassPointsPanelProps> = ({ db, staff, s
                     <li key={a.id}>
                       {studentById.get(a.studentId)?.name || 'תלמיד'} ({classLabel(a.classId)}) — <strong>{a.points} נק׳</strong> — {a.reason}
                       <span style={{ color: 'var(--text-muted)' }}> · {a.awardedByName} ({ROLE_LABEL[a.awardedByRole]}), {formatDate(a.createdAt)}</span>
-                      {(staff.role === 'principal' || a.awardedByTeacherId === staff.id) && (
+                      {(isAdminStaff || a.awardedByTeacherId === staff.id) && (
                         <button type="button" className="btn-soft" aria-label="מחק רישום" onClick={() => onUpdateDb(deleteClassPointAward(db, a.id))} style={{ marginInlineStart: 6, padding: '0.1rem 0.4rem', minBlockSize: 28 }}>
                           <Trash2 size={13} aria-hidden="true" />
                         </button>

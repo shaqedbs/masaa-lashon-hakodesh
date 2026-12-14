@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { Classroom, HolidayKey, StoryConfig, StudentProfile, TeacherAssignment } from '../types/models';
-import { STATION_META } from '../data/i18nGender';
+import { g, STATION_META } from '../data/i18nGender';
 import { PASSAGES_BANK } from '../data/passagesBank';
 import { CHUMASH_VOCAB } from '../data/chumashVocab';
 import { VOCAB_BANK } from '../data/vocabBank';
@@ -138,7 +138,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
         badge: pendingAssignment.isQuiz ? '📝 בוחן מהמורה' : '📋 משימה מהמורה',
         title: pendingAssignment.title,
         subtitle: pendingAssignment.description,
-        cta: 'בוא נבצע את המשימה ←',
+        cta: g('בוא נבצע את המשימה ←', 'בואי נבצע את המשימה ←', student.gender),
         onClick: () => {
           if (pendingAssignment.builtInPackId?.startsWith('pas-')) {
             onNavigate({
@@ -158,7 +158,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
         badge: '🌟 צעד ראשון באולפן',
         title: 'עברית מהשמיעה, אלף-בית ותנועות',
         subtitle: 'משחקוני בונוס קצרים עם הסברים ברורים',
-        cta: 'התחל בפינת האולפן ←',
+        cta: g('התחל בפינת האולפן ←', 'התחילי בפינת האולפן ←', student.gender),
         onClick: () => onNavigate({ view: 'ulpan_hub', activity: 'alefbet' }),
       };
     }
@@ -168,7 +168,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
         badge: `📦 ${openMistakes.length} מילים לחיזוק`,
         title: 'תיבת התיקונים מחכה לך (+32 🪙)',
         subtitle: 'חיזוק קצר של טעויות קודמות מזכה בבונוס התמדה',
-        cta: 'תקן מילים עכשיו ←',
+        cta: g('תקן מילים עכשיו ←', 'תקני מילים עכשיו ←', student.gender),
         onClick: () => onNavigate({ view: 'review_box' }),
       };
     }
@@ -178,7 +178,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
         badge: '📖 מומלץ בשבילך',
         title: nextUnreadPassage.titlePlain,
         subtitle: nextUnreadPassage.subtitleHe,
-        cta: 'קרא ופתור משימות ←',
+        cta: g('קרא ופתור משימות ←', 'קראי ופתרי משימות ←', student.gender),
         onClick: () => onNavigate({ view: 'comprehension', passageId: nextUnreadPassage.id }),
       };
     }
@@ -186,14 +186,19 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
     return {
       badge: '📜 מילות יציאת מצרים',
       title: 'תרגול מילים וביטויים יומי',
-      subtitle: 'בחר משמעות נכונה וצבור מטבעות מאמץ',
-      cta: 'התחל תרגול קצר ←',
+      subtitle: g(
+        'בחר משמעות נכונה וצבור מטבעות מאמץ',
+        'בחרי משמעות נכונה וצברי מטבעות מאמץ',
+        student.gender
+      ),
+      cta: g('התחל תרגול קצר ←', 'התחילי תרגול קצר ←', student.gender),
       onClick: () => onNavigate({ view: 'word_bridge', track: 'chumash' }),
     };
   }, [
     pendingAssignment,
     student.ulpanStage,
     student.currentStation,
+    student.gender,
     openMistakes.length,
     nextUnreadPassage,
     onNavigate,

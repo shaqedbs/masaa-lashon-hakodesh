@@ -1,18 +1,38 @@
-import type { AIFeedbackProvider, AppDatabase } from '../types/models';
+import type { AIFeedbackProvider, AppDatabase, StudentProfile } from '../types/models';
+import { saveSchoolState, saveStudentState } from './cloudApi';
 
 export interface CloudSyncAdapter {
-  mode: 'local' | 'firebase';
-  loadDatabase(): Promise<AppDatabase | null>;
-  saveDatabase(db: AppDatabase): Promise<void>;
+  mode: 'local' | 'cloudflare';
+  syncStudentState(student: StudentProfile, explicitStudentId?: string): Promise<boolean>;
+  syncSchoolState(db: AppDatabase): Promise<boolean>;
 }
 
-export const localCloudAdapter: CloudSyncAdapter = {
-  mode: 'local',
-  async loadDatabase() {
-    return null; // Handled directly by dataStore localStorage
+export const cloudflareAdapter: CloudSyncAdapter = {
+  mode: 'cloudflare',
+  async syncStudentState(student, explicitStudentId) {
+    try {
+      await saveStudentState(student, explicitStudentId);
+      return true;
+    } catch {
+      return false;
+    }
   },
-  async saveDatabase() {
-    // No-op in pilot local persistence; ready to swap in Firestore doc writes
+  async syncSchoolState(db) {
+    try {
+      await saveSchoolState({
+        assignments: db.assignments,
+        teacherVouchers: db.teacherVouchers,
+        ulpanGroups: db.ulpanGroups,
+        ulpanBonuses: db.ulpanBonuses,
+        coordinationNotes: db.coordinationNotes,
+        ulpanWorksheets: db.ulpanWorksheets,
+        storyConfig: db.storyConfig,
+        classPointAwards: db.classPointAwards || [],
+      });
+      return true;
+    } catch {
+      return false;
+    }
   },
 };
 
@@ -25,9 +45,9 @@ export const phase2AIStub: AIFeedbackProvider = {
     return false;
   },
   async evaluateReadingAloud() {
-    throw new Error('AI speech feedback is disabled in Milestone 1 (zero runtime cost mode).');
+    throw new Error('AI speech feedback is disabled in current release.');
   },
   async reviewFreeWriting() {
-    throw new Error('AI writing feedback is disabled in Milestone 1 (zero runtime cost mode).');
+    throw new Error('AI writing feedback is disabled in current release.');
   },
 };

@@ -125,7 +125,6 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
   const [wsTargetType, setWsTargetType] = useState<'all_ulpan' | 'group' | 'student'>('all_ulpan');
   const [wsTargetId, setWsTargetId] = useState<string>('all');
   const [wsBusyMsg, setWsBusyMsg] = useState('');
-  const [geminiApiKey, setGeminiApiKey] = useState('');
 
   // Assign Bonus state
   const [bonusTitle, setBonusTitle] = useState('');
@@ -205,6 +204,9 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
         setWsRawText(extracted);
         runTextAnalysis(extracted, file.name.replace(/\.[^.]+$/, ''));
         setWsBusyMsg('✅ הטקסט חולץ מ-Word ונבנו הצעות למשחקונים!');
+      } else if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
+        setWsPreviewUrl(undefined);
+        setWsBusyMsg('קובץ PDF נטען! לחצי על "ניתוח חכם בשרת (Gemini Vision)" לחילוץ המילים.');
       } else if (file.type.startsWith('text/') || lower.endsWith('.txt')) {
         setWsPreviewUrl(undefined);
         const txt = await file.text();
@@ -240,21 +242,21 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
   };
 
   const handleRunGeminiVision = async () => {
-    if (!wsFile || !geminiApiKey.trim()) {
-      setStatusMsg('נדרשת תמונת דף ומפתח Gemini API כדי לנתח אוטומטית.');
+    if (!wsFile) {
+      setStatusMsg('נדרשת תמונת דף עבודה (JPG/PNG/WebP/PDF) כדי לנתח אוטומטית.');
       return;
     }
     try {
-      setWsBusyMsg('מנתח את דף העבודה עם Gemini Vision...');
-      const res = await analyzeWorksheetWithGemini(wsFile, geminiApiKey.trim());
+      setWsBusyMsg('מנתח את דף העבודה בשרת (Gemini Vision)...');
+      const res = await analyzeWorksheetWithGemini(wsFile);
       if (res.title && !wsTitle.trim()) setWsTitle(res.title);
       setWsRawText(res.rawText);
       setWsItems(res.words);
       const analyzed = analyzeHebrewWorksheetText(res.rawText, res.title || wsTitle || 'דף');
       setWsDetectedLetters(analyzed.detectedLetters);
-      setWsBusyMsg(`✅ Gemini חילץ ${res.words.length} מילים מנוקדות ודוגמאות מוכנות למשחק!`);
+      setWsBusyMsg(`✅ השרת חילץ ${res.words.length} מילים מנוקדות ודוגמאות מוכנות למשחק!`);
     } catch (err) {
-      setWsBusyMsg(err instanceof Error ? err.message : 'שגיאה בקריאה ל-Gemini.');
+      setWsBusyMsg(err instanceof Error ? err.message : 'שגיאה בקריאה לשרת הניתוח.');
     }
   };
 
@@ -643,43 +645,38 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
               }}
             >
               <Upload size={19} aria-hidden="true" />
-              <span>העלי צילום דף עבודה (JPG/PNG), קובץ Word (.docx) או טקסט (.txt)</span>
+              <span>העלי צילום דף עבודה (JPG/PNG/WebP), PDF, קובץ Word (.docx) או טקסט (.txt)</span>
               <input
                 type="file"
-                accept=".jpg,.jpeg,.png,.webp,.docx,.txt"
+                accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.txt"
                 onChange={handleWorksheetFileChange}
                 style={{ display: 'none' }}
               />
             </label>
 
-            {wsPreviewUrl && (
+            {(wsPreviewUrl || (wsFile && (wsFile.type === 'application/pdf' || wsFile.name.toLowerCase().endsWith('.pdf')))) && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', background: '#FAF8F2', padding: '0.7rem', borderRadius: 12, border: '1.5px solid var(--border-subtle)' }}>
-                <img
-                  src={wsPreviewUrl}
-                  alt="תצוגה מקדימה של דף העבודה שהועלה"
-                  style={{ maxHeight: 200, objectFit: 'contain', borderRadius: 10 }}
-                />
+                {wsPreviewUrl && (
+                  <img
+                    src={wsPreviewUrl}
+                    alt="תצוגה מקדימה של דף העבודה שהועלה"
+                    style={{ maxHeight: 200, objectFit: 'contain', borderRadius: 10 }}
+                  />
+                )}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <button type="button" className="btn-gold" onClick={handleRunLocalOcr}>
-                    <ScanLine size={16} aria-hidden="true" />
-                    🔍 זהה טקסט מתמונה (OCR חינמי)
+                  {wsPreviewUrl && (
+                    <button type="button" className="btn-gold" onClick={handleRunLocalOcr}>
+                      <ScanLine size={16} aria-hidden="true" />
+                      🔍 זהה טקסט מתמונה (OCR חינמי)
+                    </button>
+                  )}
+                  <button type="button" className="btn-primary" onClick={handleRunGeminiVision}>
+                    ✨ ניתוח חכם בשרת (Gemini Vision)
                   </button>
                 </div>
-                <details style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>מתקדם: שימוש ב-Gemini Vision לניתוח עמוק יותר (אופציונלי)</summary>
-                  <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-                    <input
-                      type="password"
-                      value={geminiApiKey}
-                      onChange={(e) => setGeminiApiKey(e.target.value)}
-                      placeholder="הדביקי מפתח Gemini API (נשמר לשימוש נוכחי בלבד)"
-                      style={{ flex: 1, minWidth: 180, padding: '0.4rem 0.65rem', borderRadius: 8, border: '1px solid var(--border-strong)' }}
-                    />
-                    <button type="button" className="btn-soft" onClick={handleRunGeminiVision}>
-                      ✨ הפעל Gemini Vision
-                    </button>
-                  </div>
-                </details>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  הניתוח החכם מתבצע בצד השרת בצורה מאובטחת (עד 5MB, קובצי JPG/PNG/WebP/PDF) ללא חשיפת מפתחות בדפדפן.
+                </p>
               </div>
             )}
 

@@ -17,13 +17,9 @@ import type {
   StoryConfig,
   StudentProfile,
   StudentSessionCheckpoint,
-  TeacherAssignment,
   ClassPointAward,
-  TeacherVoucherDefinition,
+  TeacherProfile,
   TimeInIsrael,
-  UlpanBonusAssignment,
-  UlpanCoordinationNote,
-  UlpanGroup,
   UlpanStage,
   UlpanWorksheetPack,
 } from '../types/models';
@@ -39,8 +35,16 @@ import { isStreakProtectedSince, toIsoDate } from './hebrewCalendar';
 import { ACTIVE_SAGA_CAMPAIGNS, RASHI_EPISODES } from '../data/rashiSagaBank';
 import { PASSAGES_BANK } from '../data/passagesBank';
 
-const STORAGE_KEY = 'masaa_lashon_v3';
-const LAST_STUDENT_KEY = 'masaa_lashon_last_student_v3';
+import type {
+  CloudClassroomDTO,
+  CloudSessionUser,
+  CloudStaffDTO,
+  CloudStudentDTO,
+} from './cloudApi';
+import { cloudflareAdapter } from './cloudAdapter';
+
+const STORAGE_KEY = 'masaa_lashon_v4';
+const LAST_CLASS_CODE_KEY = 'masaa_lashon_last_class_code';
 
 export function hashPin(pin: string): string {
   let h = 5381;
@@ -79,6 +83,29 @@ export const DEFAULT_BOYS_AVATAR: AvatarConfig = {
   roomTheme: 'jerusalem-window',
 };
 
+export const DEFAULT_GIRLS_AVATAR: AvatarConfig = {
+  gender: 'female',
+  baseAvatarId: 'base-2',
+  hat: 'none',
+  sunglasses: 'none',
+  scarf: 'none',
+  skinTone: '#F6D2B5',
+  hairColor: '#4A3222',
+  hairStyle: 'braids',
+  peyot: 'none',
+  kippah: 'none',
+  shirt: 'modest-dress-blue',
+  tzitzitOut: false,
+  glasses: 'none',
+  accessory: 'none',
+  companion: 'hoopoe',
+  roomTheme: 'jerusalem-window',
+};
+
+export function createDefaultAvatar(gender: Gender = 'male'): AvatarConfig {
+  return gender === 'female' ? { ...DEFAULT_GIRLS_AVATAR } : { ...DEFAULT_BOYS_AVATAR };
+}
+
 export const DEFAULT_AUDIO_PREFS: AudioPrefs = {
   voiceTone: 'clear',
   voicePack: 'default',
@@ -93,551 +120,177 @@ function defaultChumashForGrade(grade: GradeLevel): ChumashName {
   return 'דברים';
 }
 
-function buildSeedDatabase(): AppDatabase {
-  const today = new Date();
-  const todayIso = toIsoDate(today);
-  const yesterdayIso = toIsoDate(new Date(today.getTime() - 86400000));
-  const fourDaysAgoIso = toIsoDate(new Date(today.getTime() - 4 * 86400000));
-  const nextReview = new Date(today.getTime() + 2 * 86400000).toISOString();
+function parseGradeFromLabel(label: string): GradeLevel {
+  const cleaned = label.replace(/[׳'"]/g, '').trim();
+  const valid: GradeLevel[] = ['א', 'ב', 'ג', 'ד', 'ה', 'ו'];
+  for (const g of valid) {
+    if (cleaned.startsWith(g)) return g;
+  }
+  return 'ב';
+}
 
-  const schoolId = 'school-tatmad-1';
-  const teacherId = 'teacher-1';
-  const ulpanTeacherId = 'teacher-ulpan-1';
+function parseClassNumberFromLabel(label: string): ClassNumber {
+  const m = label.match(/[1-3]/);
+  if (m) return Number(m[0]) as ClassNumber;
+  return 1;
+}
 
-  const classrooms: Classroom[] = [
-    {
-      id: 'class-b1',
-      schoolId,
-      code: 'B1',
-      grade: 'ב',
-      classNumber: 1,
-      genderTrack: 'boys',
-      chumash: 'שמות',
-      teacherId,
-      enabled: true,
-    },
-    {
-      id: 'class-d1',
-      schoolId,
-      code: 'D1',
-      grade: 'ד',
-      classNumber: 1,
-      genderTrack: 'boys',
-      chumash: 'דברים',
-      teacherId,
-      enabled: true,
-    },
-  ];
-
-  const ulpanGroups: UlpanGroup[] = [
-    {
-      id: 'grp-alefbet',
-      schoolId,
-      name: 'קבוצת צעד ראשון (אלף-בית ודיבור)',
-      stage: 'pre_reader',
-      description: 'לעולים חדשים שלומדים עכשיו להכיר את האותיות והתנועות הראשונות בחוברות האולפן',
-      studentIds: ['stu-refael'],
-    },
-    {
-      id: 'grp-tech',
-      schoolId,
-      name: 'קבוצת קריאה להבנה (עולים 6–36 חודשים)',
-      stage: 'technical_reader',
-      description: 'לתלמידים שכבר מפענחים קריאה טכנית בעברית ובונים אוצר מילים והבנת משמעות',
-      studentIds: ['stu-eliyahu', 'stu-noam'],
-    },
-  ];
-
-  const students: StudentProfile[] = [
-    {
-      id: 'stu-refael',
-      classId: 'class-b1',
-      name: 'רָפָאֵל מָרְצִיאָנוֹ',
-      gender: 'male',
-      pinHash: hashPin('1234'),
-      pinType: 'digits',
-      pinPlain: '1234',
-      ageSkin: 'young',
-      frenchLiteracy: 'spoken_only',
-      ulpanStage: 'pre_reader',
-      timeInIsrael: 'under_6m',
-      inUlpan: true,
-      ulpanGroupId: 'grp-alefbet',
-      avatar: {
-        ...DEFAULT_BOYS_AVATAR,
-        baseAvatarId: 'base-5',
-        kippah: 'seruga-green',
-        shirt: 'teal-sport',
-      },
-      ownedItemIds: ['av-base-5', 'room-jerusalem'],
-      powerUps: { freezeTimer: 2, nikudLens: 1 },
-      effortCoins: 145,
-      totalEffortPoints: 185,
-      streakDays: 3,
-      lastPracticeDate: yesterdayIso,
-      placementCompleted: true,
-      mastery: { decoding: 1.0, vocabulary: 1.1, comprehension: 1.0, expression: 1.0 },
-      currentStation: 1,
-      gateClearedStations: [],
-      errorLog: [],
-      completedPassages: [],
-      completedQuests: [],
-      completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.85 },
-      vouchersRedeemed: [],
-      recentActivityDates: [yesterdayIso],
-      storyProgress: {
-        ownedHeroIds: ['rashi-dani'],
-        completedEpisodeIds: [],
-        collectedClues: [],
-        activeCampaignId: 'saga-genizah',
-      },
-    },
-    {
-      id: 'stu-noam',
-      classId: 'class-b1',
-      name: 'נוֹעַם לֵוִי',
-      gender: 'male',
-      pinHash: hashPin('1234'),
-      pinType: 'digits',
-      pinPlain: '1234',
-      ageSkin: 'young',
-      frenchLiteracy: 'reads_french',
-      ulpanStage: 'developing_olim',
-      timeInIsrael: '1y_to_3y',
-      inUlpan: true,
-      ulpanGroupId: 'grp-tech',
-      avatar: {
-        ...DEFAULT_BOYS_AVATAR,
-        baseAvatarId: 'base-1',
-        hat: 'none',
-        scarf: 'none',
-        sunglasses: 'none',
-      },
-      ownedItemIds: ['av-base-1', 'room-jerusalem'],
-      powerUps: { freezeTimer: 1, nikudLens: 1 },
-      effortCoins: 215,
-      totalEffortPoints: 260,
-      streakDays: 4,
-      lastPracticeDate: yesterdayIso,
-      placementCompleted: true,
-      mastery: { decoding: 1.8, vocabulary: 1.4, comprehension: 1.6, expression: 1.3 },
-      currentStation: 1,
-      gateClearedStations: [],
-      errorLog: [
-        {
-          id: 'err-seed-1',
-          category: 'gutturals',
-          itemId: 'rd-01',
-          promptNikud: 'הַשְּׁכֵנָה הֵכִינָה כּוֹס ___ חַם בַּבֹּקֶר.',
-          expectedNikud: 'חָלָב',
-          givenAnswer: 'כֶּלֶב',
-          meaningHe: 'משקה לבן (חָלָב ב-ח׳)',
-          meaningFr: 'du lait',
-          timestamp: yesterdayIso,
-          nextReviewAt: nextReview,
-          attempts: 1,
-          resolved: false,
-        },
-        {
-          id: 'err-seed-2',
-          category: 'nikkud',
-          itemId: 'rd-03',
-          promptNikud: 'הַתַּלְמִיד קָרָא ___ מְעַנְיֵן בַּסִּפְרִיָּה.',
-          expectedNikud: 'סֵפֶר',
-          givenAnswer: 'סַפָּר',
-          meaningHe: 'סֵפֶר (E-E) לעומת סַפָּר (A-A)',
-          meaningFr: 'un livre',
-          timestamp: yesterdayIso,
-          nextReviewAt: nextReview,
-          attempts: 1,
-          resolved: false,
-        },
-      ],
-      completedPassages: ['pas-y-l1-shabbat'],
-      completedQuests: [],
-      completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.85 },
-      vouchersRedeemed: [],
-      recentActivityDates: [fourDaysAgoIso, yesterdayIso],
-      storyProgress: {
-        ownedHeroIds: ['rashi-dani'],
-        completedEpisodeIds: ['ep-gen-01'],
-        collectedClues: ['🗝️ מפתח הפליז של ספריית רש״י'],
-        activeCampaignId: 'saga-genizah',
-      },
-    },
-    {
-      id: 'stu-daniel',
-      classId: 'class-b1',
-      name: 'דָּנִיאֵל כֹּהֵן',
-      gender: 'male',
-      pinHash: hashPin('1111'),
-      pinType: 'digits',
-      pinPlain: '1111',
-      ageSkin: 'young',
-      frenchLiteracy: 'spoken_only',
-      ulpanStage: 'none',
-      timeInIsrael: 'born_in_israel',
-      inUlpan: false,
-      avatar: {
-        ...DEFAULT_BOYS_AVATAR,
-        baseAvatarId: 'base-4',
-        kippah: 'nachman-white',
-        shirt: 'olive-hoodie',
-      },
-      ownedItemIds: ['av-base-4', 'room-jerusalem'],
-      powerUps: { freezeTimer: 2, nikudLens: 1 },
-      effortCoins: 290,
-      totalEffortPoints: 410,
-      streakDays: 6,
-      lastPracticeDate: todayIso,
-      placementCompleted: true,
-      mastery: { decoding: 3.4, vocabulary: 2.3, comprehension: 2.7, expression: 2.2 },
-      currentStation: 3,
-      gateClearedStations: [1, 2],
-      errorLog: [
-        {
-          id: 'err-seed-3',
-          category: 'false_gender',
-          itemId: 'fg-01',
-          promptNikud: 'הַשֻּׁלְחָן בַּכִּתָּה ___ וּמְסֻדָּר.',
-          expectedNikud: 'נָקִי (זָכָר)',
-          givenAnswer: 'נְקִיָּה',
-          meaningHe: 'בצרפתית la table היא נקבה, אבל בעברית שולחן הוא זכר!',
-          meaningFr: 'la table -> masculin en hébreu',
-          timestamp: yesterdayIso,
-          nextReviewAt: today.toISOString(),
-          attempts: 1,
-          resolved: false,
-        },
-      ],
-      completedPassages: ['pas-life-1', 'pas-life-2'],
-      completedQuests: [],
-      completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS },
-      vouchersRedeemed: [],
-      recentActivityDates: [yesterdayIso, todayIso],
-      storyProgress: {
-        ownedHeroIds: ['rashi-dani', 'rashi-yosef'],
-        completedEpisodeIds: ['ep-gen-01', 'ep-gen-02'],
-        collectedClues: ['🗝️ מפתח הפליז של ספריית רש״י', '📓 פנקס החידות של הספרייה'],
-        activeCampaignId: 'saga-genizah',
-      },
-    },
-    {
-      id: 'stu-eliyahu',
-      classId: 'class-d1',
-      name: 'אֵלִיָּהוּ לֵוִי',
-      gender: 'male',
-      pinHash: hashPin('4444'),
-      pinType: 'digits',
-      pinPlain: '4444',
-      ageSkin: 'older',
-      frenchLiteracy: 'reads_french',
-      ulpanStage: 'technical_reader',
-      timeInIsrael: '6m_to_1y',
-      inUlpan: true,
-      ulpanGroupId: 'grp-tech',
-      avatar: {
-        ...DEFAULT_BOYS_AVATAR,
-        baseAvatarId: 'base-2',
-        kippah: 'seruga-gold',
-        shirt: 'teal-sport',
-      },
-      ownedItemIds: ['av-base-2', 'room-jerusalem'],
-      powerUps: { freezeTimer: 2, nikudLens: 1 },
-      effortCoins: 260,
-      totalEffortPoints: 340,
-      streakDays: 2,
-      lastPracticeDate: yesterdayIso,
-      placementCompleted: true,
-      mastery: { decoding: 3.1, vocabulary: 1.5, comprehension: 1.4, expression: 1.4 },
-      currentStation: 2,
-      gateClearedStations: [1],
-      errorLog: [
-        {
-          id: 'err-seed-4',
-          category: 'et_connector',
-          itemId: 'sent-01',
-          promptNikud: 'אֲנִי פּוֹתֵחַ ___ הַחֻמָּשׁ בַּשִּׁעוּר.',
-          expectedNikud: 'אֶת',
-          givenAnswer: 'לְ',
-          meaningHe: 'לפני שם עצם מיודע ("הַחֻמָּשׁ") בעברית כותבים "אֶת"',
-          meaningFr: 'utiliser את avant un nom défini',
-          timestamp: fourDaysAgoIso,
-          nextReviewAt: today.toISOString(),
-          attempts: 2,
-          resolved: false,
-        },
-        {
-          id: 'err-seed-5',
-          category: 'israeli_phrasing',
-          itemId: 'sent-08',
-          promptNikud: 'אֵיךְ אוֹמְרִים שֶׁנּוֹסְעִים בְּאוֹטוֹבּוּס?',
-          expectedNikud: 'עוֹלֶה עַל הָאוֹטוֹבּוּס',
-          givenAnswer: 'לוֹקֵחַ אֶת הָאוֹטוֹבּוּס',
-          meaningHe: 'בעברית אומרים "לעלות על אוטובוס" ולא "לקחת אוטובוס"',
-          meaningFr: 'monter dans le bus',
-          timestamp: fourDaysAgoIso,
-          nextReviewAt: today.toISOString(),
-          attempts: 1,
-          resolved: false,
-        },
-      ],
-      completedPassages: ['pas-hol-chanukah'],
-      completedQuests: [],
-      completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS },
-      vouchersRedeemed: [
-        {
-          id: 'red-seed-1',
-          voucherId: 'vouch-d1-1',
-          title: 'תעודת הערכה אישית להורים',
-          cost: 350,
-          requestedAt: fourDaysAgoIso,
-          status: 'pending',
-        },
-      ],
-      recentActivityDates: [fourDaysAgoIso],
-      storyProgress: {
-        ownedHeroIds: ['rashi-dani'],
-        completedEpisodeIds: [],
-        collectedClues: [],
-        activeCampaignId: 'saga-genizah',
-      },
-    },
-    {
-      id: 'stu-yonatan',
-      classId: 'class-d1',
-      name: 'יוֹנָתָן בֶּן דָּוִד',
-      gender: 'male',
-      pinHash: hashPin('3333'),
-      pinType: 'digits',
-      pinPlain: '3333',
-      ageSkin: 'older',
-      frenchLiteracy: 'reads_french',
-      ulpanStage: 'none',
-      timeInIsrael: '1y_to_3y',
-      inUlpan: false,
-      avatar: {
-        ...DEFAULT_BOYS_AVATAR,
-        baseAvatarId: 'base-3',
-        kippah: 'velvet-black',
-        peyot: 'short',
-      },
-      ownedItemIds: ['av-base-3', 'wear-shades-round', 'room-jerusalem'],
-      powerUps: { freezeTimer: 3, nikudLens: 2 },
-      effortCoins: 360,
-      totalEffortPoints: 580,
-      streakDays: 9,
-      lastPracticeDate: todayIso,
-      placementCompleted: true,
-      mastery: { decoding: 5.0, vocabulary: 4.5, comprehension: 4.9, expression: 4.4 },
-      currentStation: 5,
-      gateClearedStations: [1, 2, 3, 4],
-      errorLog: [],
-      completedPassages: ['pas-hol-pesach', 'pas-y-l5-yam-suf', 'pas-y-l6-rashi'],
-      completedQuests: [],
-      completedHolidays: [],
-      audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 1.1 },
-      vouchersRedeemed: [],
-      recentActivityDates: [yesterdayIso, todayIso],
-      storyProgress: {
-        ownedHeroIds: ['rashi-dani', 'rashi-yosef'],
-        completedEpisodeIds: ['ep-gen-01', 'ep-gen-02', 'ep-gen-03'],
-        collectedClues: ['🗝️ מפתח הפליז של ספריית רש״י', '📓 פנקס החידות של הספרייה', '🎵 תו הנגינה של החומש'],
-        activeCampaignId: 'saga-genizah',
-      },
-    },
-  ];
-
-  const assignments: TeacherAssignment[] = [
-    {
-      id: 'asg-b1-shemot',
-      classId: 'class-b1',
-      teacherId,
-      title: 'חיזוק מילות יציאת מצרים',
-      description: 'חזרה נעימה על 6 מילים מסיפור יציאת מצרים',
-      createdAt: yesterdayIso,
-      targetType: 'class',
-      isQuiz: false,
-      kind: 'builtin_pack',
-      builtInPackId: 'chumash-shemot',
-      results: {
-        'stu-daniel': {
-          completedAt: yesterdayIso,
-          scorePercent: 90,
-          mistakesCount: 1,
-          timeSpentSec: 160,
-        },
-      },
-    },
-    {
-      id: 'asg-d1-kotel',
-      classId: 'class-d1',
-      teacherId,
-      title: 'הבנת הנקרא: טיול לכותל המערבי בירושלים',
-      description: 'קריאה קולית ומציאת הוכחות מתוך הקטע',
-      createdAt: yesterdayIso,
-      targetType: 'class',
-      isQuiz: false,
-      kind: 'builtin_pack',
-      builtInPackId: 'pas-life-2',
-      results: {
-        'stu-yonatan': {
-          completedAt: todayIso,
-          scorePercent: 100,
-          mistakesCount: 0,
-          timeSpentSec: 190,
-        },
-      },
-    },
-  ];
-
-  const teacherVouchers: TeacherVoucherDefinition[] = [
-    {
-      id: 'vouch-b1-1',
-      classId: 'class-b1',
-      title: 'תעודת הערכה אישית להורים',
-      description: 'מכתב שבח אישי וגאה שנשלח הביתה על ההתמדה בעברית',
-      cost: 380,
-      icon: '📜',
-    },
-    {
-      id: 'vouch-b1-2',
-      classId: 'class-b1',
-      title: 'מדבקת כבוד פרטית במחברת הקודש',
-      description: 'המורה מעניק בצורה אישית ועדינה מדבקה מיוחדת במחברת',
-      cost: 350,
-      icon: '⭐',
-    },
-    {
-      id: 'vouch-d1-1',
-      classId: 'class-d1',
-      title: 'תעודת הערכה אישית להורים',
-      description: 'מכתב שבח אישי וגאה על התמדה וקריאה מדויקת',
-      cost: 420,
-      icon: '📜',
-    },
-    {
-      id: 'vouch-d1-2',
-      classId: 'class-d1',
-      title: 'בחירת קטע קריאה לקבוצת התרגול',
-      description: 'זכות לבחור את הסיפור הבא שנתרגל בקבוצת העברית',
-      cost: 480,
-      icon: '📖',
-    },
-  ];
-
-  const ulpanBonuses: UlpanBonusAssignment[] = [
-    {
-      id: 'ubon-1',
-      ulpanTeacherId,
-      targetType: 'group',
-      targetId: 'grp-alefbet',
-      title: 'בונוס אותיות א׳–ו׳ לאחר החוברת',
-      workbookContext: 'חוברת אולפן צעד ראשון עמ׳ 4–7',
-      activityKind: 'alefbet',
-      focusGroup: 1,
-      createdAt: yesterdayIso,
-      completedByStudentIds: [],
-    },
-    {
-      id: 'ubon-2',
-      ulpanTeacherId,
-      targetType: 'group',
-      targetId: 'grp-tech',
-      title: 'בונוס קישור מילה לתמונה ומשמעות',
-      workbookContext: 'דף עבודה שבועי: קריאה בהבנה — חפצי כיתה ובית',
-      activityKind: 'meaning_bridge',
-      createdAt: yesterdayIso,
-      completedByStudentIds: [],
-    },
-  ];
-
-  const ulpanWorksheets: UlpanWorksheetPack[] = [
-    {
-      id: 'ws-seed-1',
-      ulpanTeacherId,
-      title: 'דף עבודה לדוגמה: חפצי הכיתה והבית',
-      workbookContext: 'דף עבודה אולפן מס׳ 1 — אוצר מילים בסיסי',
-      targetType: 'all_ulpan',
-      targetId: 'all',
-      rawExtractedText: 'שולחן כיסא ספר מחברת עפרון חלון',
-      detectedLetters: ['ש', 'ס', 'ח', 'כ', 'ת', 'ר'],
-      items: [
-        { id: 'ws1-1', wordNikud: 'שֻׁלְחָן', wordPlain: 'שולחן', meaningHe: 'רהיט שלומדים ואוכלים עליו', meaningFr: 'Table', emoji: '🪵', similarWords: ['חַלּוֹן', 'שָׁלוֹם'], sampleSentenceHe: 'הַמַּחְבֶּרֶת נִמְצֵאת עַל הַ___.' },
-        { id: 'ws1-2', wordNikud: 'כִּסֵּא', wordPlain: 'כיסא', meaningHe: 'רהיט שיושבים עליו בכיתה', meaningFr: 'Chaise', emoji: '🪑', similarWords: ['כִּתָּה', 'סֵפֶר'], sampleSentenceHe: 'הַתַּלְמִיד יוֹשֵׁב עַל הַ___.' },
-        { id: 'ws1-3', wordNikud: 'סֵפֶר', wordPlain: 'ספר', meaningHe: 'ספר לקריאה וללימוד', meaningFr: 'Livre', emoji: '📖', similarWords: ['סַפָּר', 'סִפּוּר'], sampleSentenceHe: 'אֲנִי קוֹרֵא בַּ___ בַּכִּתָּה.' },
-        { id: 'ws1-4', wordNikud: 'מַחְבֶּרֶת', wordPlain: 'מחברת', meaningHe: 'דפים כרוכים לכתיבה בכיתה', meaningFr: 'Cahier', emoji: '📓', similarWords: ['מִלָּה', 'כִּתָּה'], sampleSentenceHe: 'אֲנִי כּוֹתֵב מִלִּים בַּ___.' },
-        { id: 'ws1-5', wordNikud: 'עִפָּרוֹן', wordPlain: 'עפרון', meaningHe: 'כלי לכתיבה ולציור שאפשר למחוק', meaningFr: 'Crayon', emoji: '✏️', similarWords: ['חַלּוֹן', 'אֲרוֹן'], sampleSentenceHe: 'אֲנִי מְצַיֵּר בַּ___.' },
-        { id: 'ws1-6', wordNikud: 'חַלּוֹן', wordPlain: 'חלון', meaningHe: 'פתח בקיר שמכניס אור ואוויר', meaningFr: 'Fenêtre', emoji: '🪟', similarWords: ['שֻׁלְחָן', 'חֲלוֹם'], sampleSentenceHe: 'הַשֶּׁמֶשׁ נִכְנֶסֶת דֶּרֶךְ הַ___.' },
-      ],
-      createdAt: yesterdayIso,
-      completedByStudentIds: [],
-    },
-  ];
-
-  const coordinationNotes: UlpanCoordinationNote[] = [
-    {
-      id: 'cnote-1',
-      studentId: 'stu-refael',
-      authorName: 'המורה יעל (אולפן)',
-      date: yesterdayIso,
-      workbookTopic: 'אותיות א׳–ו׳ + אוצר מילים יומיומי',
-      text: 'רפאל מזהה יפה את האותיות א–ו בחוברת, ובכיתה עוזר לו מאוד לשמוע הסבר קולי בצרפתית (עדיין לא קורא צרפתית).',
-    },
-    {
-      id: 'cnote-2',
-      studentId: 'stu-eliyahu',
-      authorName: 'המורה יעל (אולפן)',
-      date: todayIso,
-      workbookTopic: 'הבנת הנקרא צעד צעד',
-      text: 'אליהו קורא טכנית במהירות יפה, עובדים באולפן על תמונת משמעות לכל משפט שסיים לקרוא.',
-    },
-  ];
-
+export function buildEmptyDatabase(schoolName = 'מסע בארץ לשון הקודש'): AppDatabase {
+  const schoolId = 'school-default';
   return {
-    version: 3,
+    version: 4,
     school: {
       id: schoolId,
-      name: 'תתמ"ד אורות העברית',
+      name: schoolName,
       stream: 'תתמ"ד',
-      activeGrades: ['ב', 'ד'],
+      activeGrades: ['א', 'ב', 'ג', 'ד', 'ה', 'ו'],
     },
-    classrooms,
-    teachers: [
-      {
-        id: teacherId,
-        schoolId,
-        name: 'מורה הכיתה (כיתות ב׳ ו-ד׳)',
-        email: 'teacher@tatmad.school',
-        role: 'teacher',
-        classIds: ['class-b1', 'class-d1'],
-      },
-      {
-        id: ulpanTeacherId,
-        schoolId,
-        name: 'המורה יעל (מורת האולפן)',
-        email: 'ulpan@tatmad.school',
-        role: 'ulpan_teacher',
-        classIds: ['class-b1', 'class-d1'],
-        ulpanGroupIds: ['grp-alefbet', 'grp-tech'],
-      },
-    ],
-    students,
-    assignments,
-    teacherVouchers,
-    ulpanGroups,
-    ulpanBonuses,
-    coordinationNotes,
-    ulpanWorksheets,
+    classrooms: [],
+    teachers: [],
+    students: [],
+    assignments: [],
+    teacherVouchers: [],
+    ulpanGroups: [],
+    ulpanBonuses: [],
+    coordinationNotes: [],
+    ulpanWorksheets: [],
     storyConfig: {
       activeCampaigns: ['saga-genizah'],
       pacingMode: 'multi_month',
       seasonNumber: 1,
     },
+    classPointAwards: [],
+  };
+}
+
+export function hydrateCloudClassroom(dto: CloudClassroomDTO): Classroom {
+  const grade = parseGradeFromLabel(dto.gradeLabel || dto.name);
+  const classNumber = parseClassNumberFromLabel(dto.name || dto.gradeLabel);
+  const validChumash: ChumashName[] = ['בראשית', 'שמות', 'ויקרא', 'במדבר', 'דברים'];
+  const chumash: ChumashName = validChumash.includes(dto.chumash as ChumashName)
+    ? (dto.chumash as ChumashName)
+    : defaultChumashForGrade(grade);
+
+  return {
+    id: dto.id,
+    schoolId: dto.schoolId || 'school-default',
+    name: dto.name,
+    code: dto.joinCode,
+    grade,
+    gradeLabel: dto.gradeLabel,
+    classNumber,
+    genderTrack: dto.genderTrack || 'boys',
+    chumash,
+    teacherId: dto.teacherId || '',
+    enabled: true,
+  };
+}
+
+export function hydrateCloudStudent(
+  dto: CloudStudentDTO,
+  classroom?: Classroom
+): StudentProfile {
+  const raw = dto.state || {};
+  const gender: Gender = dto.gender === 'female' ? 'female' : 'male';
+  const grade = classroom?.grade || 'ב';
+  const ageSkin =
+    raw.ageSkin || (grade === 'א' || grade === 'ב' || grade === 'ג' ? 'young' : 'older');
+  const todayIso = toIsoDate(new Date());
+  const defaultAvatar = createDefaultAvatar(gender);
+
+  return {
+    id: dto.id,
+    classId: dto.classroomId,
+    name: dto.displayName,
+    gender,
+    pinHash: '',
+    pinType: dto.pinType || 'digits',
+    ageSkin,
+    frenchLiteracy: raw.frenchLiteracy || 'spoken_only',
+    ulpanStage: raw.ulpanStage || 'none',
+    timeInIsrael: raw.timeInIsrael || 'born_in_israel',
+    inUlpan: Boolean(raw.inUlpan || (raw.ulpanStage && raw.ulpanStage !== 'none')),
+    ulpanGroupId: raw.ulpanGroupId,
+    avatar: {
+      ...defaultAvatar,
+      ...(raw.avatar || {}),
+      gender,
+    },
+    ownedItemIds: raw.ownedItemIds?.length
+      ? raw.ownedItemIds
+      : [gender === 'female' ? 'av-base-2' : 'av-base-1', 'room-jerusalem'],
+    studyRoomItems: raw.studyRoomItems || [],
+    powerUps: raw.powerUps || { freezeTimer: 1, nikudLens: 1 },
+    effortCoins: typeof raw.effortCoins === 'number' ? raw.effortCoins : 40,
+    totalEffortPoints: typeof raw.totalEffortPoints === 'number' ? raw.totalEffortPoints : 40,
+    streakDays: typeof raw.streakDays === 'number' ? raw.streakDays : 1,
+    lastPracticeDate: raw.lastPracticeDate || todayIso,
+    placementCompleted: Boolean(raw.placementCompleted),
+    mastery: raw.mastery || { decoding: 1.5, vocabulary: 1.5, comprehension: 1.5, expression: 1.5 },
+    currentStation: raw.currentStation || 1,
+    gateClearedStations: raw.gateClearedStations || [],
+    errorLog: raw.errorLog || [],
+    completedPassages: raw.completedPassages || [],
+    completedQuests: raw.completedQuests || [],
+    completedHolidays: raw.completedHolidays || [],
+    audioPrefs: { ...DEFAULT_AUDIO_PREFS, ...(raw.audioPrefs || {}) },
+    vouchersRedeemed: raw.vouchersRedeemed || [],
+    recentActivityDates: raw.recentActivityDates?.length ? raw.recentActivityDates : [todayIso],
+    storyProgress: {
+      ownedHeroIds: raw.storyProgress?.ownedHeroIds?.length
+        ? raw.storyProgress.ownedHeroIds
+        : ['rashi-dani'],
+      completedEpisodeIds: raw.storyProgress?.completedEpisodeIds || [],
+      collectedClues: raw.storyProgress?.collectedClues || [],
+      activeCampaignId: raw.storyProgress?.activeCampaignId || 'saga-genizah',
+    },
+    savedCheckpoint: raw.savedCheckpoint,
+  };
+}
+
+export function sessionUserToTeacherProfile(
+  user: CloudSessionUser,
+  classIds: string[]
+): TeacherProfile {
+  const uiRole: TeacherProfile['role'] =
+    user.role === 'super_admin'
+      ? 'super_admin'
+      : user.role === 'school_admin'
+        ? 'school_admin'
+        : user.staffSpecialty === 'ulpan'
+          ? 'ulpan_teacher'
+          : 'teacher';
+
+  return {
+    id: user.subjectId,
+    schoolId: user.schoolId,
+    name: user.displayName,
+    email: user.email || '',
+    role: uiRole,
+    cloudRole: user.role === 'student' ? 'teacher' : user.role,
+    staffSpecialty: user.staffSpecialty,
+    classIds,
+  };
+}
+
+export function cloudStaffToTeacherProfile(dto: CloudStaffDTO): TeacherProfile {
+  const uiRole: TeacherProfile['role'] =
+    dto.role === 'super_admin'
+      ? 'super_admin'
+      : dto.role === 'school_admin'
+        ? 'school_admin'
+        : dto.staffSpecialty === 'ulpan'
+          ? 'ulpan_teacher'
+          : 'teacher';
+  return {
+    id: dto.id,
+    schoolId: dto.schoolId,
+    name: dto.displayName,
+    email: dto.email,
+    role: uiRole,
+    cloudRole: dto.role,
+    staffSpecialty: dto.staffSpecialty,
+    classIds: dto.classroomAccess.map((a) => a.classroomId),
   };
 }
 
@@ -649,8 +302,8 @@ const ACTIVE_CLUE_SET = new Set(
 const ACTIVE_CAMPAIGN_SET = new Set<SagaCampaignId>(ACTIVE_SAGA_CAMPAIGNS);
 
 export function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
-  const seed = buildSeedDatabase();
-  const rawStoryConfig = rawDb.storyConfig || seed.storyConfig;
+  const base = buildEmptyDatabase(rawDb.school?.name);
+  const rawStoryConfig = rawDb.storyConfig || base.storyConfig;
   const sanitizedCampaigns = (rawStoryConfig.activeCampaigns || []).filter((c) =>
     ACTIVE_CAMPAIGN_SET.has(c)
   );
@@ -671,7 +324,7 @@ export function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
       : undefined,
   };
 
-  const sanitizedAssignments = (rawDb.assignments || seed.assignments).map((asg) => {
+  const sanitizedAssignments = (rawDb.assignments || []).map((asg) => {
     if (asg.kind !== 'builtin_pack' || !asg.builtInPackId) return asg;
     if (asg.builtInPackId === 'chumash-devarim') {
       return { ...asg, builtInPackId: 'chumash-shemot' };
@@ -683,14 +336,15 @@ export function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
   });
 
   return {
-    ...seed,
+    ...base,
     ...rawDb,
-    version: 3,
-    ulpanWorksheets: rawDb.ulpanWorksheets || seed.ulpanWorksheets,
+    version: 4,
+    ulpanWorksheets: rawDb.ulpanWorksheets || [],
     storyConfig: safeStoryConfig,
     assignments: sanitizedAssignments,
-    students: (rawDb.students || seed.students).map((s, idx) => {
-      const seedMatch = seed.students.find((ss) => ss.id === s.id);
+    students: (rawDb.students || []).map((s, idx) => {
+      const gender: Gender = s.gender === 'female' ? 'female' : 'male';
+      const defaultAvatar = createDefaultAvatar(gender);
       const rawSp = s.storyProgress || {
         ownedHeroIds: ['rashi-dani'],
         completedEpisodeIds: [],
@@ -718,13 +372,14 @@ export function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
 
       return {
         ...s,
-        pinPlain: s.pinPlain ?? seedMatch?.pinPlain,
+        gender,
         studyRoomItems: s.studyRoomItems || [],
         completedPassages: safeCompletedPassages,
         savedCheckpoint: safeCheckpoint,
         avatar: {
-          ...DEFAULT_BOYS_AVATAR,
+          ...defaultAvatar,
           ...s.avatar,
+          gender,
           baseAvatarId:
             s.avatar?.baseAvatarId || (`base-${(idx % 6) + 1}` as AvatarConfig['baseAvatarId']),
           hat: s.avatar?.hat || 'none',
@@ -745,27 +400,21 @@ export function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
 
 export function loadDatabase(): AppDatabase {
   if (typeof window === 'undefined') {
-    return buildSeedDatabase();
+    return buildEmptyDatabase();
   }
   try {
-    const rawV3 = window.localStorage.getItem(STORAGE_KEY);
-    if (rawV3) {
-      const parsed = JSON.parse(rawV3) as Partial<AppDatabase>;
+    const rawV4 = window.localStorage.getItem(STORAGE_KEY);
+    if (rawV4) {
+      const parsed = JSON.parse(rawV4) as Partial<AppDatabase>;
       if (parsed && Array.isArray(parsed.students)) {
         return hydrateDatabase(parsed);
       }
     }
-    const rawV2 = window.localStorage.getItem('masaa_lashon_v2');
-    if (rawV2) {
-      const migrated = hydrateDatabase(JSON.parse(rawV2) as Partial<AppDatabase>);
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-      return migrated;
-    }
-    const seed = buildSeedDatabase();
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-    return seed;
+    const empty = buildEmptyDatabase();
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(empty));
+    return empty;
   } catch {
-    return buildSeedDatabase();
+    return buildEmptyDatabase();
   }
 }
 
@@ -780,41 +429,63 @@ export function saveDatabase(db: AppDatabase): AppDatabase {
   return db;
 }
 
-export function loadLastActiveStudentId(): string | null {
-  if (typeof window === 'undefined') return null;
+export function loadSavedClassCode(): string {
+  if (typeof window === 'undefined') return '';
   try {
-    return window.localStorage.getItem(LAST_STUDENT_KEY);
+    return window.localStorage.getItem(LAST_CLASS_CODE_KEY) || '';
   } catch {
-    return null;
+    return '';
   }
 }
 
-export function saveLastActiveStudentId(studentId: string | null): void {
+export function saveLastClassCode(code: string): void {
   if (typeof window === 'undefined') return;
   try {
-    if (studentId) window.localStorage.setItem(LAST_STUDENT_KEY, studentId);
-    else window.localStorage.removeItem(LAST_STUDENT_KEY);
+    const cleaned = code.trim().toUpperCase();
+    if (cleaned) window.localStorage.setItem(LAST_CLASS_CODE_KEY, cleaned);
+    else window.localStorage.removeItem(LAST_CLASS_CODE_KEY);
   } catch {
     // ignore
   }
 }
 
-export function resetDemoDatabase(): AppDatabase {
-  const seed = buildSeedDatabase();
-  saveLastActiveStudentId(null);
-  return saveDatabase(seed);
+let studentSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let schoolSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function queueStudentCloudSync(
+  student: StudentProfile,
+  explicitStudentId?: string,
+  immediate = false
+): void {
+  if (typeof window === 'undefined') return;
+  if (studentSyncTimer) {
+    clearTimeout(studentSyncTimer);
+    studentSyncTimer = null;
+  }
+  const run = () => {
+    void cloudflareAdapter.syncStudentState(student, explicitStudentId);
+  };
+  if (immediate) {
+    run();
+  } else {
+    studentSyncTimer = setTimeout(run, 650);
+  }
 }
 
-export function clearDemoStudentsForLaunch(db: AppDatabase): AppDatabase {
-  saveLastActiveStudentId(null);
-  return saveDatabase({
-    ...db,
-    students: [],
-    coordinationNotes: [],
-    ulpanGroups: db.ulpanGroups.map((g) => ({ ...g, studentIds: [] })),
-    ulpanBonuses: db.ulpanBonuses.map((b) => ({ ...b, completedByStudentIds: [] })),
-    ulpanWorksheets: db.ulpanWorksheets.map((w) => ({ ...w, completedByStudentIds: [] })),
-  });
+export function queueSchoolCloudSync(db: AppDatabase, immediate = false): void {
+  if (typeof window === 'undefined') return;
+  if (schoolSyncTimer) {
+    clearTimeout(schoolSyncTimer);
+    schoolSyncTimer = null;
+  }
+  const run = () => {
+    void cloudflareAdapter.syncSchoolState(db);
+  };
+  if (immediate) {
+    run();
+  } else {
+    schoolSyncTimer = setTimeout(run, 650);
+  }
 }
 
 export function findClassroomByGradeAndNum(
@@ -829,7 +500,7 @@ export function ensureClassroom(
   db: AppDatabase,
   grade: GradeLevel,
   classNumber: ClassNumber,
-  genderTrack: 'boys' | 'girls' = 'boys'
+  genderTrack: 'boys' | 'girls' | 'mixed' = 'boys'
 ): { db: AppDatabase; classroom: Classroom } {
   const existing = findClassroomByGradeAndNum(db, grade, classNumber);
   if (existing) return { db, classroom: existing };
@@ -838,12 +509,14 @@ export function ensureClassroom(
   const newClass: Classroom = {
     id: `class-${codePrefix.toLowerCase()}${classNumber}`,
     schoolId: db.school.id,
+    name: `כיתה ${grade}׳${classNumber}`,
     code: `${codePrefix}${classNumber}`,
     grade,
+    gradeLabel: `${grade}׳`,
     classNumber,
     genderTrack,
     chumash: defaultChumashForGrade(grade),
-    teacherId: db.teachers[0]?.id || 'teacher-1',
+    teacherId: db.teachers[0]?.id || '',
     enabled: true,
   };
   const nextDb: AppDatabase = {
@@ -883,11 +556,13 @@ export function registerStudent(
   const ageSkin = params.grade === 'א' || params.grade === 'ב' || params.grade === 'ג' ? 'young' : 'older';
   const ulpanStage = params.ulpanStage || 'none';
   const inUlpan = ulpanStage !== 'none';
+  const gender: Gender = params.gender || 'male';
+  const defaultAvatar = createDefaultAvatar(gender);
   const student: StudentProfile = {
     id: `stu-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     classId: params.classId,
     name: params.name.trim(),
-    gender: params.gender || 'male',
+    gender,
     pinHash: hashPin(params.pin),
     pinType: params.pinType,
     ageSkin,
@@ -896,11 +571,10 @@ export function registerStudent(
     timeInIsrael: params.timeInIsrael || 'born_in_israel',
     inUlpan,
     avatar: {
-      ...DEFAULT_BOYS_AVATAR,
-      gender: params.gender || 'male',
-      baseAvatarId: params.baseAvatarId || 'base-1',
+      ...defaultAvatar,
+      baseAvatarId: params.baseAvatarId || defaultAvatar.baseAvatarId,
     },
-    ownedItemIds: ['av-base-1', 'room-jerusalem'],
+    ownedItemIds: [gender === 'female' ? 'av-base-2' : 'av-base-1', 'room-jerusalem'],
     studyRoomItems: [],
     powerUps: { freezeTimer: 1, nikudLens: 1 },
     effortCoins: 40,
@@ -945,7 +619,7 @@ export function resetStudentPin(
   return saveDatabase({
     ...db,
     students: db.students.map((s) =>
-      s.id === studentId ? { ...s, pinHash: hashPin(newPin), pinType: 'digits', pinPlain: newPin } : s
+      s.id === studentId ? { ...s, pinHash: hashPin(newPin), pinType: 'digits' } : s
     ),
   });
 }

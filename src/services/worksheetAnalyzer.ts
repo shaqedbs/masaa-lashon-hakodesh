@@ -322,69 +322,40 @@ export async function extractTextFromImageLocalOCR(
 }
 
 export async function analyzeWorksheetWithGemini(
-  file: File,
-  apiKey: string
+  file: File
 ): Promise<{ title?: string; rawText: string; words: WorksheetVocabEntry[] }> {
-  const base64 = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const res = String(reader.result || '');
-      resolve(res.split(',')[1] || '');
-    };
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
-
-  const mimeType = file.type || 'image/jpeg';
-  const prompt =
-    'את מורה מומחית לאולפן עברית לילדים דוברי צרפתית. חלצי מתוך דף העבודה את הטקסט העברי ואת 6-10 מילות המפתח המנוקדות. החזירי JSON בלבד בפורמט:\n' +
-    '{"title":"כותרת קצרה","rawText":"הטקסט המלא מהדף","words":[{"wordNikud":"מילה מנוקדת","meaningHe":"הסבר קצר לילד בעברית","meaningFr":"traduction courte","emoji":"📘","similarWords":["מילה דומה 1","מילה דומה 2"],"sampleSentenceHe":"משפט תרגול עם ___"}]}';
-
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-    apiKey.trim()
-  )}`;
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            { inline_data: { mime_type: mimeType, data: base64 } },
-          ],
-        },
-      ],
-      generationConfig: { response_mime_type: 'application/json' },
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`שגיאה מ-Gemini (${res.status}) — בדוק את מפתח ה-API.`);
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+  if (file.type && !allowedTypes.has(file.type.toLowerCase())) {
+    throw new Error('סוג הקובץ אינו נתמך. נא להעלות JPG, PNG, WebP או PDF.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('גודל הקובץ חורג מ-5MB. נא להעלות קובץ קטן יותר.');
   }
 
-  const json = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const text = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  const parsed = JSON.parse(text) as {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const res = await fetch('/api/ulpan/analyze-worksheet', {
+    method: 'POST',
+    credentials: 'include',
+    body: formData,
+  });
+
+  const payload = (await res.json().catch(() => ({}))) as {
+    error?: string;
     title?: string;
     rawText?: string;
-    words?: {
-      wordNikud: string;
-      meaningHe: string;
-      meaningFr?: string;
-      emoji?: string;
-      similarWords?: string[];
-      sampleSentenceHe?: string;
-    }[];
+    words?: WorksheetVocabEntry[];
   };
 
-  const words: WorksheetVocabEntry[] = (parsed.words || []).map((w, idx) => ({
-    id: `ws-gem-${Date.now()}-${idx}`,
+  if (!res.ok) {
+    throw new Error(payload.error || `שגיאה בניתוח דף העבודה בשרת (${res.status}).`);
+  }
+
+  const words: WorksheetVocabEntry[] = (payload.words || []).map((w, idx) => ({
+    id: w.id || `ws-srv-${Date.now()}-${idx}`,
     wordNikud: w.wordNikud,
-    wordPlain: stripNikud(w.wordNikud),
+    wordPlain: w.wordPlain || stripNikud(w.wordNikud),
     meaningHe: w.meaningHe,
     meaningFr: w.meaningFr,
     emoji: w.emoji || '🌟',
@@ -393,8 +364,9 @@ export async function analyzeWorksheetWithGemini(
   }));
 
   return {
-    title: parsed.title,
-    rawText: parsed.rawText || words.map((w) => w.wordNikud).join(' '),
+    title: payload.title,
+    rawText: payload.rawText || words.map((w) => w.wordNikud).join(' '),
     words,
   };
 }
+
