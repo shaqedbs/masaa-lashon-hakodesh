@@ -4,6 +4,6 @@ pages_build_output_dir = "dist"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "masaa-lashon-hakodesh-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_name = "masaa-lashon-db"
+database_id = "b8b8abd3-1c73-4036-bd84-c6a54ef3b1d1"
 migrations_dir = "migrations"
