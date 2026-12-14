@@ -23,6 +23,7 @@ let activeAbort = false;
 let audioCtx: AudioContext | null = null;
 let liveSpeed: number | null = null;
 let lastPassagePos: { passageId: string; pIdx: number; sIdx: number } | null = null;
+let preloadedAudio: { url: string; audio: HTMLAudioElement } | null = null;
 
 export function setLiveAudioSpeed(speed: number): void {
   const norm = normalizeSpeed(speed);
@@ -82,9 +83,38 @@ export async function loadAudioManifest(): Promise<AudioManifest> {
   return manifestPromise;
 }
 
+function clearPreloadedAudio(): void {
+  if (!preloadedAudio) return;
+  try {
+    preloadedAudio.audio.pause();
+    preloadedAudio.audio.src = '';
+    preloadedAudio.audio.load();
+  } catch {
+    // ignore
+  }
+  preloadedAudio = null;
+}
+
+function preloadAudioUrl(url: string): void {
+  const resolvedUrl = resolvePublicUrl(url);
+  if (preloadedAudio?.url === resolvedUrl) return;
+  clearPreloadedAudio();
+  if (typeof Audio === 'undefined') return;
+  try {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = resolvedUrl;
+    audio.load();
+    preloadedAudio = { url: resolvedUrl, audio };
+  } catch {
+    preloadedAudio = null;
+  }
+}
+
 export function stopSpeech(): void {
   activeAbort = true;
   activeUtteranceSpeedRestart = null;
+  clearPreloadedAudio();
   if (activeAudio) {
     const finish = activeAudioFinish;
     try {
@@ -109,7 +139,13 @@ export function stopSpeech(): void {
 function playSingleAudioUrl(url: string, prefs: AudioPrefs, skipWarmEq = false): Promise<void> {
   return new Promise((resolve) => {
     const resolvedUrl = resolvePublicUrl(url);
-    const audio = new Audio(resolvedUrl);
+    let audio: HTMLAudioElement;
+    if (preloadedAudio && preloadedAudio.url === resolvedUrl) {
+      audio = preloadedAudio.audio;
+      preloadedAudio = null;
+    } else {
+      audio = new Audio(resolvedUrl);
+    }
     audio.playbackRate = getEffectiveSpeed(prefs);
     if ('preservesPitch' in audio) {
       audio.preservesPitch = true;
@@ -338,19 +374,40 @@ export async function playPassageAudio(
     const initialS = pIdx === startP ? startS : 0;
     for (let sIdx = initialS; sIdx < paraUrls[pIdx].length; sIdx++) {
       if (activeAbort) {
+        clearPreloadedAudio();
         onSentenceChange?.(null);
         return;
       }
       lastPassagePos = { passageId, pIdx, sIdx };
       onSentenceChange?.({ pIdx, sIdx });
-      await playSingleAudioUrl(paraUrls[pIdx][sIdx], prefs);
+
+      // Preload next sentence (or first sentence of next paragraph) while current plays
+      let nextUrl: string | null = null;
+      if (sIdx + 1 < paraUrls[pIdx].length) {
+        nextUrl = paraUrls[pIdx][sIdx + 1];
+      } else {
+        for (let np = pIdx + 1; np < paraUrls.length; np++) {
+          if (paraUrls[np].length > 0) {
+            nextUrl = paraUrls[np][0];
+            break;
+          }
+        }
+      }
+      const playPromise = playSingleAudioUrl(paraUrls[pIdx][sIdx], prefs);
+      if (nextUrl) {
+        preloadAudioUrl(nextUrl);
+      }
+      await playPromise;
+
       if (activeAbort) {
+        clearPreloadedAudio();
         onSentenceChange?.(null);
         return;
       }
       await new Promise((r) => setTimeout(r, 260));
     }
   }
+  clearPreloadedAudio();
   lastPassagePos = null;
   onSentenceChange?.(null);
 }

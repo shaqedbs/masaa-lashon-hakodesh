@@ -46,7 +46,7 @@ export const SENTENCE_BANK: SentenceArchitectItem[] = [
     wordTilesNikud: ['הַשֻּׁלְחָן', 'בַּכִּתָּה', 'נָקִי', 'וּמְסֻדָּר'],
     wordTilesPlain: ['השולחן', 'בכיתה', 'נקי', 'ומסודר'],
     distractorTilesNikud: ['נְקִיָּה'],
-    explanationHe: 'לַמְרוֹת שֶׁבְּצָרְפָתִית הַמִּלָּה לְשֻׁלְחָן הִיא נְקֵבָה, בְּעִבְרִית הַשֻּׁלְחָן הוּא זָכָר: שֻׁלְחָן נָקִי!',
+    explanationHe: 'לַמְרוֹת שֶׁבְּצָרְפָתִית אוֹמְרִים שֻׁלְחָן בִּלְשׁוֹן נְקֵבָה, בְּעִבְרִית הַשֻּׁלְחָן הוּא זָכָר: שֻׁלְחָן נָקִי!',
     explanationFr: 'Attention ! En français « table » est féminin, mais en hébreu « choul’han » est masculin (« naqi »).',
   },
   {
@@ -76,7 +76,7 @@ export const SENTENCE_BANK: SentenceArchitectItem[] = [
     wordTilesNikud: ['הַצִּפּוֹר', 'הַקְּטַנָּה', 'עָפָה', 'בַּשָּׁמַיִם'],
     wordTilesPlain: ['הציפור', 'הקטנה', 'עפה', 'בשמים'],
     distractorTilesNikud: ['הַקָּטָן', 'עָף'],
-    explanationHe: 'בְּצָרְפָתִית הַמִּלָּה לְצִפּוֹר הִיא זָכָר, אֲבָל בְּעִבְרִית צִפּוֹר הִיא נְקֵבָה: הַצִּפּוֹר הַקְּטַנָּה עָפָה!',
+    explanationHe: 'בְּצָרְפָתִית אוֹמְרִים צִפּוֹר בִּלְשׁוֹן זָכָר, אֲבָל בְּעִבְרִית צִפּוֹר הִיא נְקֵבָה: הַצִּפּוֹר הַקְּטַנָּה עָפָה!',
     explanationFr: 'En français « un oiseau » est masculin, mais en hébreu « tsipor » est féminin (« ha-tsipor ha-qetanah afah »).',
   },
   {

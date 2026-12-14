@@ -501,12 +501,87 @@ function cleanOrphanFiles(manifest) {
   return removed;
 }
 
+const DEFECTIVE_TO_FULL = {
+  שלחן: 'שולחן',
+  השלחן: 'השולחן',
+  בשלחן: 'בשולחן',
+  לשלחן: 'לשולחן',
+  מדיק: 'מדויק',
+  מדיקת: 'מדויקת',
+  מלה: 'מילה',
+  המלה: 'המילה',
+  במלה: 'במילה',
+  למלה: 'למילה',
+  מלים: 'מילים',
+  המלים: 'המילים',
+  במלים: 'במילים',
+  למלים: 'למילים',
+  כתה: 'כיתה',
+  הכתה: 'הכיתה',
+  בכתה: 'בכיתה',
+  לכתה: 'לכיתה',
+  ספור: 'סיפור',
+  הספור: 'הסיפור',
+  בספור: 'בסיפור',
+  ספורים: 'סיפורים',
+  צפור: 'ציפור',
+  הצפור: 'הציפור',
+  נקוד: 'ניקוד',
+  הנקוד: 'הניקוד',
+  בנקוד: 'בניקוד',
+  סדור: 'סידור',
+  הסדור: 'הסידור',
+  בסדור: 'בסידור',
+  שעור: 'שיעור',
+  השעור: 'השיעור',
+  בשעור: 'בשיעור',
+  לשעור: 'לשיעור',
+  שעורים: 'שיעורים',
+  דבור: 'דיבור',
+  למוד: 'לימוד',
+  הלמוד: 'הלימוד',
+  זכרון: 'זיכרון',
+  סמן: 'סימן',
+  הסמן: 'הסימן',
+  סמנים: 'סימנים',
+  אפלו: 'אפילו',
+  כלם: 'כולם',
+  כלנו: 'כולנו',
+  סכה: 'סוכה',
+  הסכה: 'הסוכה',
+  בסכה: 'בסוכה',
+  סכות: 'סוכות',
+  בסכות: 'בסוכות',
+  חנכה: 'חנוכה',
+  בחנכה: 'בחנוכה',
+  לחנכה: 'לחנוכה',
+  דכיפת: 'דוכיפת',
+  הדכיפת: 'הדוכיפת',
+  נקדה: 'נקודה',
+  נקדות: 'נקודות',
+};
+
+function toPlainFullHebrew(text) {
+  if (!text) return '';
+  // 1. Convert kubutz (\u05BB) on a consonant to vav (ktiv male) before stripping nikud
+  let out = text.replace(/([\u05D0-\u05EA][\u0591-\u05BA\u05BC-\u05C7]*)\u05BB([\u0591-\u05C7]*)(?!ו)/g, '$1ו$2');
+  // 2. Strip all Hebrew cantillation & nikud marks
+  out = out.replace(/[\u0591-\u05C7]/g, '');
+  // 3. Convert remaining common defective spellings to full spelling
+  out = out.replace(/(?<![\u05D0-\u05EA])([\u05D0-\u05EA]+)(?![\u05D0-\u05EA])/g, (word) => {
+    return DEFECTIVE_TO_FULL[word] ?? word;
+  });
+  return out;
+}
+
 async function main() {
   const tasks = [];
   const manifest = { items: {}, passages: {}, fr: {} };
 
-  const addItem = (id, text, voiceGender = 'female') => {
-    const clean = normalizeHebrewForTTS(applyItemSpeechOverride(id, text));
+  const addItem = (id, text, voiceGender = 'female', { plain = false } = {}) => {
+    const overridden = applyItemSpeechOverride(id, text);
+    const prepared = plain ? toPlainFullHebrew(overridden) : overridden;
+    const clean = normalizeHebrewForTTS(prepared);
     if (!clean) return;
     const fileName = `${id}.mp3`;
     const outPath = path.join(ITEMS_DIR, fileName);
@@ -527,46 +602,51 @@ async function main() {
   // 1. Chumash Vocab
   for (const w of CHUMASH_VOCAB) {
     addItem(w.id, w.speechText || w.textNikud);
-    addItem(`${w.id}_ex`, w.exampleNikud);
+    addItem(`${w.id}_ex`, w.examplePlain || w.exampleNikud, 'female', { plain: true });
     addFrench(w.id, w.meaningFr);
   }
 
   // 2. Core Vocab
   for (const v of VOCAB_BANK) {
     addItem(v.id, v.speechText || v.textNikud);
-    addItem(`${v.id}_ex`, v.exampleNikud);
+    addItem(`${v.id}_ex`, v.examplePlain || v.exampleNikud, 'female', { plain: true });
     addFrench(v.id, v.meaningFr);
   }
 
   // 3. Reading Detective
   for (const r of READING_DETECTIVE_BANK) {
     addItem(r.id, r.speechText || r.targetNikud);
-    addItem(`${r.id}_sent`, r.sentenceNikud.replace('___', r.targetNikud));
+    const detSent = (r.sentencePlain || r.sentenceNikud).replace('___', r.targetPlain || r.targetNikud);
+    addItem(`${r.id}_sent`, detSent, 'female', { plain: true });
     addFrench(r.id, r.meaningFr);
     addFrench(`${r.id}_tip`, r.tipFr);
   }
 
   // 4. Sentence Architect
   for (const s of SENTENCE_BANK) {
-    addItem(s.id, s.speechText || s.targetSentenceNikud);
+    addItem(s.id, s.targetSentencePlain || s.speechText || s.targetSentenceNikud, 'female', { plain: true });
     addFrench(s.id, s.explanationFr);
   }
 
   // 5. All Active Passages (CORE_PASSAGES + YEAR_LONG_PASSAGES)
   for (const p of PASSAGES_BANK) {
-    addItem(`${p.id}_title`, p.titleNikud);
+    addItem(`${p.id}_title`, p.titlePlain || p.titleNikud, 'female', { plain: true });
     const pSentences = [];
     p.paragraphsNikud.forEach((para, pIdx) => {
-      const sents = splitSentences(para);
+      const sentsNikud = splitSentences(para);
+      const sentsPlain = p.paragraphsPlain?.[pIdx] ? splitSentences(p.paragraphsPlain[pIdx]) : [];
+      const usePlainSents = sentsPlain.length === sentsNikud.length;
       const sentUrls = [];
-      sents.forEach((sent, sIdx) => {
+      sentsNikud.forEach((sent, sIdx) => {
         const sentId = `${p.id}_p${pIdx}_s${sIdx}`;
         const fileName = `${sentId}.mp3`;
         const outPath = path.join(PASSAGES_DIR, fileName);
         sentUrls.push(`/audio/passages/${fileName}`);
+        const rawSent = usePlainSents ? sentsPlain[sIdx] : sent;
+        const overridden = applyItemSpeechOverride(sentId, rawSent);
         tasks.push({
           id: sentId,
-          text: normalizeHebrewForTTS(applyItemSpeechOverride(sentId, sent)),
+          text: normalizeHebrewForTTS(toPlainFullHebrew(overridden)),
           outPath,
           lang: 'he',
           voiceGender: 'female',
@@ -603,11 +683,11 @@ async function main() {
     addFrench(nk.id, nk.speechFr);
   }
   for (const sv of ULPAN_SURVIVAL_SPOKEN) {
-    addItem(sv.id, sv.speechHe);
+    addItem(sv.id, sv.speechHe, 'female', { plain: true });
     addFrench(sv.id, sv.speechFr);
   }
   for (const mb of ULPAN_MEANING_BRIDGE) {
-    addItem(mb.id, mb.speechHe);
+    addItem(mb.id, mb.speechHe, 'female', { plain: mb.mode === 'scene' });
     addFrench(mb.id, mb.speechFr);
   }
 
@@ -641,14 +721,14 @@ async function main() {
     { id: 'rashi-eitan', he: 'אֵיתָן שׁוֹמֵר הַגְּנִיזָה. יַחַד, כָּל חֲבוּרַת רַשִׁ״י פּוֹתֶרֶת כָּל תַּעֲלוּמָה!', fr: 'Ensemble, le club Rashi résout même les plus grands mystères !' },
   ];
   for (const h of rashiHeroTracks) {
-    addItem(h.id, h.he, 'male');
+    addItem(h.id, h.he, 'male', { plain: true });
     addFrench(h.id, h.fr);
   }
 
   // 7. Rashi Club Comic Panels (all active episodes × 3 panels, male Hebrew voice for boys' club)
   for (const ep of RASHI_EPISODES) {
     ep.panels.forEach((panel, pIdx) => {
-      addItem(`${ep.id}_p${pIdx}`, panel.bubbleNikud, 'male');
+      addItem(`${ep.id}_p${pIdx}`, panel.bubbleNikud, 'male', { plain: true });
       if (panel.hintFr) {
         addFrench(`${ep.id}_p${pIdx}`, panel.hintFr);
       }
