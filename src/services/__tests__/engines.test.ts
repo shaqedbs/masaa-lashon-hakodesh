@@ -478,6 +478,7 @@ describe('Golden Core Passages, Level-Adapted Tasks, Retry Feedback, and Option 
     expect(studyItems.filter((i) => i.shelfTier === 3).length).toBe(6);
     for (const sItem of studyItems) {
       expect(sItem.learningFactHe && sItem.learningFactHe.length > 10).toBe(true);
+      expect(sItem.previewImg).toMatch(/^\/images\/shelf\/.+\.webp$/);
     }
     expect(SHOP_ITEMS.filter((i) => i.slot === 'powerup').length).toBe(2);
   });
