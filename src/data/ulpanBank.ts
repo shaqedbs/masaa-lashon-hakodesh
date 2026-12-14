@@ -103,7 +103,7 @@ export const ULPAN_NIKKUD_SYLLABLES: UlpanNikkudItem[] = [
   { id: 'nk-11', vowelFamily: 'O', vowelNameHe: 'חוֹלָם (צְלִיל אוֹ)', targetSyllable: 'לוֹ', distractors: ['לָ', 'לִ', 'לוּ'], exampleWordNikud: 'שָׁלוֹם', exampleEmoji: '🤝', speechHe: 'לוֹ — צְלִיל אוֹ, כְּמוֹ שָׁלוֹם', speechFr: 'Le son O : LO, comme Chalom.', writtenFr: 'Voyelle O : לוֹ (LO) comme שָׁלוֹם' },
   { id: 'nk-12', vowelFamily: 'O', vowelNameHe: 'חוֹלָם (צְלִיל אוֹ)', targetSyllable: 'מוֹ', distractors: ['מָ', 'מִ', 'מוּ'], exampleWordNikud: 'מוֹרֶה', exampleEmoji: '👨‍🏫', speechHe: 'מוֹ — צְלִיל אוֹ, כְּמוֹ מוֹרֶה', speechFr: 'Le son O : MO, comme Moré.', writtenFr: 'Voyelle O : מוֹ (MO) comme מוֹרֶה' },
 
-  { id: 'nk-13', vowelFamily: 'U', vowelNameHe: 'שׁוּרוּק / קֻבּוּץ (צְלִיל אוּ)', targetSyllable: 'שׁוּ', distractors: ['שָׁ', 'שִׁ', 'שׁוֹ'], exampleWordNikud: 'שׁוּלְחָן', exampleEmoji: '🪑', speechHe: 'שׁוּ — צְלִיל אוּ, כְּמוֹ שׁוּלְחָן', speechFr: 'Le son OU (Chourouk) : CHOU, comme Choulh’an.', writtenFr: 'Voyelle OU : שׁוּ (CHOU) comme שׁוּלְחָן' },
+  { id: 'nk-13', vowelFamily: 'U', vowelNameHe: 'שׁוּרוּק / קֻבּוּץ (צְלִיל אוּ)', targetSyllable: 'שׁוּ', distractors: ['שָׁ', 'שִׁ', 'שׁוֹ'], exampleWordNikud: 'שׁוּק', exampleEmoji: '🛒', speechHe: 'שׁוּ — צְלִיל אוּ, כְּמוֹ שׁוּק', speechFr: 'Le son OU (Chourouk) : CHOU, comme Chouk.', writtenFr: 'Voyelle OU : שׁוּ (CHOU) comme שׁוּק (marché)' },
   { id: 'nk-14', vowelFamily: 'U', vowelNameHe: 'שׁוּרוּק / קֻבּוּץ (צְלִיל אוּ)', targetSyllable: 'מוּ', distractors: ['מָ', 'מִ', 'מוֹ'], exampleWordNikud: 'תַּלְמוּד', exampleEmoji: '📚', speechHe: 'מוּ — צְלִיל אוּ, כְּמוֹ תַּלְמוּד תּוֹרָה', speechFr: 'Le son OU : MOU, comme Talmud.', writtenFr: 'Voyelle OU : מוּ (MOU)' },
   { id: 'nk-15', vowelFamily: 'U', vowelNameHe: 'שׁוּרוּק / קֻבּוּץ (צְלִיל אוּ)', targetSyllable: 'לוּ', distractors: ['לָ', 'לִ', 'לוֹ'], exampleWordNikud: 'לוּחַ', exampleEmoji: '🟩', speechHe: 'לוּ — צְלִיל אוּ, כְּמוֹ לוּחַ', speechFr: 'Le son OU : LOU, comme Louah’.', writtenFr: 'Voyelle OU : לוּ (LOU) comme לוּחַ' },
 ];
@@ -121,7 +121,7 @@ export const ULPAN_SURVIVAL_SPOKEN: UlpanSurvivalItem[] = [
   { id: 'sv-07', topic: 'social', emoji: '⚽', hebrewNikud: 'בּוֹא נְשַׂחֵק בַּהַפְסָקָה!', speechHe: 'בּוֹא נְשַׂחֵק בַּהַפְסָקָה', speechFr: 'Viens jouer avec moi à la récréation !', writtenFr: 'Viens jouer à la récréation !' },
   { id: 'sv-08', topic: 'needs', emoji: '🏫', hebrewNikud: 'אֵיפֹה הַכִּתָּה שֶׁלִּי?', speechHe: 'אֵיפֹה הַכִּתָּה שֶׁלִּי?', speechFr: 'Où est ma classe ?', writtenFr: 'Où est ma classe ?' },
   { id: 'sv-09', topic: 'social', emoji: '🕯️', hebrewNikud: 'שַׁבָּת שָׁלוֹם!', speechHe: 'שַׁבָּת שָׁלוֹם', speechFr: 'Bon Chabbat — Chabbat Chalom !', writtenFr: 'Bon Chabbat !' },
-  { id: 'sv-10', topic: 'needs', emoji: '🩹', hebrewNikud: 'כּוֹאֵב לִי, אֲנִי צָרִיךְ מַיִם אוֹ מְנוּחָה', speechHe: 'כּוֹאֵב לִי, אֲנִי צָרִיךְ מְנוּחָה', speechFr: 'J’ai mal, j’ai besoin de me reposer.', writtenFr: 'J’ai mal, j’ai besoin de repos' },
+  { id: 'sv-10', topic: 'needs', emoji: '🩹', hebrewNikud: 'כּוֹאֵב לִי, אֲנִי צָרִיךְ מַיִם אוֹ מְנוּחָה', speechHe: 'כּוֹאֵב לִי, אֲנִי צָרִיךְ מַיִם אוֹ מְנוּחָה', speechFr: 'J’ai mal, j’ai besoin d’eau ou de repos.', writtenFr: 'J’ai mal, j’ai besoin d’eau ou de repos' },
   { id: 'sv-11', topic: 'classroom', emoji: '🎒', hebrewNikud: 'הַיַּלְקוּט מוּכָן לְבֵית הַסֵּפֶר', speechHe: 'הַיַּלְקוּט מוּכָן לְבֵית הַסֵּפֶר', speechFr: 'Le cartable est prêt pour l’école.', writtenFr: 'Le cartable est prêt pour l’école' },
   { id: 'sv-12', topic: 'social', emoji: '😊', hebrewNikud: 'סְלִיחָה, בְּבַקָּשָׁה', speechHe: 'סְלִיחָה, בְּבַקָּשָׁה', speechFr: 'Pardon, s’il vous plaît.', writtenFr: 'Pardon, s’il vous plaît' },
 ];
@@ -176,7 +176,7 @@ export const ULPAN_MEANING_BRIDGE: UlpanMeaningBridgeItem[] = [
     id: 'mb-04',
     mode: 'word',
     promptNikud: 'שֻׁלְחָן',
-    speechHe: 'שׁוּלְחָן',
+    speechHe: 'שֻׁלְחָן',
     options: [
       { emoji: '🚌', labelHe: 'אוֹטוֹבּוּס' },
       { emoji: '🌲', labelHe: 'עֵץ' },
@@ -184,7 +184,7 @@ export const ULPAN_MEANING_BRIDGE: UlpanMeaningBridgeItem[] = [
     ],
     correctIndex: 2,
     speechFr: 'Choulh’an veut dire la table — et en hébreu c’est masculin !',
-    writtenFr: 'שׁוּלְחָן = la table (masculin en hébreu)',
+    writtenFr: 'שֻׁלְחָן = la table (masculin en hébreu)',
   },
   {
     id: 'mb-05',
@@ -197,7 +197,7 @@ export const ULPAN_MEANING_BRIDGE: UlpanMeaningBridgeItem[] = [
       { emoji: '🥛', labelHe: 'כּוֹס חָלָב' },
     ],
     correctIndex: 0,
-    speechFr: 'Autobus — et on dit monter dans le bus : לעלות על האוטובוס.',
+    speechFr: 'L’autobus : en hébreu, on dit monter dans le bus.',
     writtenFr: 'אוֹטוֹבּוּס = le bus',
   },
   {
@@ -231,8 +231,8 @@ export const ULPAN_MEANING_BRIDGE: UlpanMeaningBridgeItem[] = [
   {
     id: 'mb-08',
     mode: 'scene',
-    promptNikud: 'בְּלֵיל שַׁבָּת הַמִּשְׁפָּחָה מְבָרֶכֶת עַל שְׁתֵּי חַלּוֹת וְכוֹס קִדּוּשׁ.',
-    speechHe: 'בְּלֵיל שַׁבָּת הַמִּשְׁפָּחָה מְבָרֶכֶת עַל שְׁתֵּי חַלּוֹת וְכוֹס קִדּוּשׁ.',
+    promptNikud: 'בְּלֵיל שַׁבָּת הַמִּשְׁפָּחָה מְקַדֶּשֶׁת עַל הַכּוֹס וּמְבָרֶכֶת עַל שְׁתֵּי חַלּוֹת.',
+    speechHe: 'בְּלֵיל שַׁבָּת הַמִּשְׁפָּחָה מְקַדֶּשֶׁת עַל הַכּוֹס וּמְבָרֶכֶת עַל שְׁתֵּי חַלּוֹת.',
     options: [
       { emoji: '🕯️🍷🍞', labelHe: 'סְעֻדַּת שַׁבָּת בַּבַּיִת' },
       { emoji: '🚌🏫', labelHe: 'נְסִיעָה בַּבֹּקֶר לַכִּתָּה' },
@@ -259,10 +259,10 @@ export const ULPAN_MEANING_BRIDGE: UlpanMeaningBridgeItem[] = [
   {
     id: 'mb-10',
     mode: 'scene',
-    promptNikud: 'מֹשֶׁה רָעָה אֶת הַצֹּאן בַּמִּדְבָּר וְרָאָה אֶת הַסְּנֶה בּוֹעֵר בְּאֵשׁ.',
-    speechHe: 'מֹשֶׁה רָעָה אֶת הַצֹּאן בַּמִּדְבָּר וְרָאָה אֶת הַסְּנֶה בּוֹעֵר בְּאֵשׁ.',
+    promptNikud: 'מֹשֶׁה רָעָה אֶת הַצֹּאן בַּמִּדְבָּר וְרָאָה אֶת הַסְּנֶה בּוֹעֵר בָּאֵשׁ.',
+    speechHe: 'מֹשֶׁה רָעָה אֶת הַצֹּאן בַּמִּדְבָּר וְרָאָה אֶת הַסְּנֶה בּוֹעֵר בָּאֵשׁ.',
     options: [
-      { emoji: '🔥🌿', labelHe: 'סִפּוּר הַסְּנֶה הַבּוֹעֵר מֵחוּמָּשׁ שְׁמוֹת' },
+      { emoji: '🔥🌿', labelHe: 'סִפּוּר הַסְּנֶה הַבּוֹעֵר מֵחֻמַּשׁ שְׁמוֹת' },
       { emoji: '🎁🎭', labelHe: 'מִשְׁלוֹחַ מָנוֹת בְּפוּרִים' },
       { emoji: '🍎🍯', labelHe: 'תַּפּוּחַ בִּדְבַשׁ בְּרֹאשׁ הַשָּׁנָה' },
     ],

@@ -23,7 +23,7 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
     questionFr: {
       'tu-q1': 'Clique dans le texte sur la phrase qui explique pourquoi le Nouvel An des arbres tombe justement en Chevat.',
       'tu-q2': 'Dans quelles villes s’est développée la coutume du Séder de Tou BiChevat ?',
-      'tu-q3': 'Quel est le lien entre la paracha Ekev dans Dévarim et Tou BiChevat ?',
+      'tu-q3': 'Pourquoi mange-t-on des fruits d’Israël et bénit-on avec ferveur lors du Séder de Tou BiChevat ?',
     },
   },
   'pas-hol-purim': {
@@ -41,7 +41,7 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
     questionFr: {
       'pes-q1': 'De quel côté s’accoude-t-on pendant le Séder ?',
       'pes-q2': 'Clique dans le texte sur la phrase qui explique la mitsva de la matsa et des quatre coupes.',
-      'pes-q3': 'Attention à la grammaire : pourquoi dit-on en hébreu « arba kossot » (féminin) et non « arbaa kossot » ?',
+      'pes-q3': 'Attention à la grammaire : pourquoi dit-on en hébreu « arba kossot » et non « arbaa kossot » ?',
     },
   },
   'pas-hol-rosh-hashanah': {
@@ -59,12 +59,12 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
     questionFr: {
       'yk-q1': 'Clique dans le texte sur la phrase qui enseigne ce qu’il faut absolument faire avant Yom Kippour si l’on a blessé un ami.',
       'yk-q2': 'Quelle prière clôture le jour de Yom Kippour ?',
-      'yk-q3': 'Quel est le lien entre les secondes Tables de la Loi dans Chemot et Yom Kippour ?',
+      'yk-q3': 'Quel est le lien entre les secondes Tables de la Loi et Yom Kippour ?',
     },
   },
   'pas-hol-sukkot': {
     translationFr:
-      'Le 15 Tichri, nous sortons de nos maisons et séjournons sept jours dans la Soucca, en souvenir des nuées de gloire qu’Hachem étendit sur les enfants d’Israël dans le désert pour les protéger. Chaque jour de Souccot (sauf Chabbat), on prend les quatre espèces : loulav, étrog, hadas et arava, liés ensemble en signe d’unité de toutes les parties du peuple d’Israël. Après les sept jours de Souccot arrive Chemini Atséret et Sim’hat Torah, la grande fête finale où l’on termine toute la Torah et on recommence Berechit dans la joie.',
+      'Le 15 Tichri, nous sortons de nos maisons et séjournons sept jours dans la Soucca, en souvenir des nuées de gloire qu’Hachem étendit sur les enfants d’Israël dans le désert pour les protéger. Chaque jour de Souccot (sauf Chabbat), on prend les quatre espèces : loulav, étrog, hadas et arava, pris ensemble en signe d’unité de toutes les parties du peuple d’Israël. Après les sept jours de Souccot arrive Chemini Atséret et Sim’hat Torah, la grande fête finale où l’on termine toute la Torah et on recommence Berechit dans la joie.',
     questionFr: {
       'suk-q1': 'Quelles sont les quatre espèces que l’on prend à Souccot ?',
       'suk-q2': 'Clique dans le texte sur la phrase qui explique la raison de s’asseoir dans la Soucca.',
@@ -76,17 +76,17 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
       'Le 5 Iyar, nous célébrons Yom HaAtsmaout, le jour de la création de l’État d’Israël. De même que nos Sages ont institué Pourim et Hanoucca pour remercier Hachem de la délivrance, ainsi nous nous réjouissons et remercions par le Hallel et les chants en ce jour. Pendant deux mille ans, les Juifs en exil ont prié pour revenir en Eretz Israël. Quand des enfants de France, du Maroc, d’Éthiopie et du monde entier se retrouvent ensemble dans une même classe en Israël, c’est un véritable rassemblement des exilés ! En ce jour, nous portons des vêtements de fête, remercions Hachem et prions pour la paix de l’État, des soldats et de tous ses habitants.',
     questionFr: {
       'atz-q1': 'Clique dans le texte sur la phrase qui illustre le rassemblement des exilés dans notre classe.',
-      'atz-q2': 'Qu’est-ce qui ressemble entre Yom HaAtsmaout, Pourim et Hanoucca ?',
+      'atz-q2': 'Quel est le point commun entre Yom HaAtsmaout, Pourim et Hanoucca ?',
       'atz-q3': 'Pourquoi se réjouit-on et chante-t-on le Hallel en ce jour ?',
     },
   },
   'pas-hol-shavuot': {
     translationFr:
-      'Le 6 Sivan, nous fêtons Chavouot, le temps du don de notre Torah au mont Sinaï. Cette fête conclut le chemin commencé lors de la sortie d’Égypte : nous sommes sortis vers la liberté afin de recevoir la Torah. Ce n’est que lorsque tous les enfants d’Israël se tinrent unis devant le mont Sinaï — « comme un seul homme avec un seul cœur » — que nous avons mérité de recevoir les Dix Commandements. De plus, Chavouot est la fête de la moisson et des prémices (Bikkourim), où les agriculteurs apportaient les premiers fruits d’Israël au Temple, comme on l’étudie dans le livre de Dévarim.',
+      'Le 6 Sivan, nous fêtons Chavouot, le temps du don de notre Torah au mont Sinaï. Cette fête conclut le chemin commencé lors de la sortie d’Égypte : nous sommes sortis vers la liberté afin de recevoir la Torah. Ce n’est que lorsque tous les enfants d’Israël se tinrent unis devant le mont Sinaï — « comme un seul homme avec un seul cœur » — que nous avons mérité de recevoir les Dix Commandements. De plus, Chavouot est la fête de la moisson et des prémices (Bikkourim), où les agriculteurs commençaient à apporter les premiers fruits d’Israël au Temple.',
     questionFr: {
       'sha-q1': 'Clique dans le texte sur la phrase qui montre quelle était la condition pour recevoir la Torah au mont Sinaï.',
       'sha-q2': 'Quel autre nom porte Chavouot en lien avec les premiers fruits ?',
-      'sha-q3': 'Dans quels deux livres de la Torah apparaissent les Dix Commandements ?',
+      'sha-q3': 'Quel est le lien entre la sortie d’Égypte et la fête de Chavouot d’après le texte ?',
     },
   },
   'pas-life-1': {
@@ -100,9 +100,9 @@ export const EXISTING_PASSAGES_FR: Record<string, PassageFrenchBundle> = {
   },
   'pas-life-2': {
     translationFr:
-      'Vendredi matin, nous sommes montés dans le bus pour une petite excursion à Jérusalem. La route était verte et belle, et nous avons vu de hautes montagnes de chaque côté. Nous sommes arrivés sur l’esplanade du Kotel HaMaaravi (Mur Occidental). Des gens du monde entier se tenaient là et priaient calmement devant les pierres antiques. Papa nous a dit : ici on entend toutes les prières du peuple d’Israël, dans le respect et la crainte du Ciel.',
+      'Vendredi matin, nous sommes montés dans le bus pour une petite excursion à Jérusalem. La route était verte et belle, et nous avons vu de hautes montagnes de chaque côté. Nous sommes arrivés sur l’esplanade du Kotel HaMaaravi (Mur Occidental). Des gens du monde entier se tenaient là et priaient calmement devant les pierres antiques. Papa nous a dit : ici sont entendues toutes les prières du peuple d’Israël, dans le respect et la crainte du Ciel.',
     questionFr: {
-      'kotel-q1': 'Dans quelle phrase du texte est-il écrit que la famille est montée dans le bus ?',
+      'kotel-q1': 'Dans quel paragraphe du texte est-il écrit que la famille est montée dans le bus ?',
       'kotel-q2': 'Clique dans le texte sur la phrase qui décrit ce que faisaient les gens devant les pierres antiques.',
       'kotel-q3': 'Quelle est la différence entre « harim » (avec Hé) et « arim » (avec Ayin) ?',
     },

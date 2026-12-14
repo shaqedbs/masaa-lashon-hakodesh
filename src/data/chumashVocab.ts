@@ -10,7 +10,7 @@ export interface ChumashWordItem {
   speechText: string;
   meaningHe: string; // מדויק על פי "ושננתם"
   meaningFr: string;
-  root: string;
+  root?: string;
   exampleNikud: string;
   examplePlain: string;
   level: 1 | 2 | 3 | 4 | 5 | 6;
@@ -70,7 +70,7 @@ export const CHUMASH_VOCAB: ChumashWordItem[] = [
     textNikud: 'הַסְּנֶה',
     textPlain: 'הסנה',
     speechText: 'הַסְּנֶה',
-    meaningHe: 'שִׂיחַ קוֹצָנִי שֶׁבָּעַר בְּאֵשׁ וְלֹא נֶאֱכַל',
+    meaningHe: 'שִׂיחַ קוֹצָנִי שֶׁבָּעַר בָּאֵשׁ וְלֹא נִשְׂרַף',
     meaningFr: 'le buisson (ardent)',
     root: 'ס.נ.ה',
     exampleNikud: 'מֹשֶׁה הִתְפַּלֵּא מַדּוּעַ הַסְּנֶה אֵינֶנּוּ אֻכָּל.',
@@ -118,7 +118,7 @@ export const CHUMASH_VOCAB: ChumashWordItem[] = [
     meaningHe: 'הַמַּשָּׂא וְהָעֲבוֹדָה הַקָּשָׁה שֶׁסָּבְלוּ בְּנֵי יִשְׂרָאֵל בְּמִצְרַיִם',
     meaningFr: 'les fardeaux / travaux forcés d’Égypte',
     root: 'ס.ב.ל',
-    exampleNikud: 'ה׳ הִבְטִיחַ: וְהוֹצֵאתִי אֶתְכֶם מִתַּחַת סִבְלֹת מִצְרָיִם.',
+    exampleNikud: 'ה׳ הִבְטִיחַ: וְהוֹצֵאתִי אֶתְכֶם מִתַּחַת סִבְלֹת מִצְרַיִם.',
     examplePlain: 'ה׳ הבטיח: והוצאתי אתכם מתחת סבלות מצרים.',
     level: 3,
   },
@@ -132,9 +132,8 @@ export const CHUMASH_VOCAB: ChumashWordItem[] = [
     speechText: 'הַחַרְטֻמִּים',
     meaningHe: 'הַקּוֹסְמִים וְהַחֲכָמִים שֶׁל פַּרְעֹה בְּמִצְרַיִם',
     meaningFr: 'les magiciens d’Égypte',
-    root: 'ח.ר.ט',
-    exampleNikud: 'הַחַרְטֻמִּים אָמְרוּ אֶל פַּרְעֹה: אֶצְבַּע אֱלֹהִים הִוא!',
-    examplePlain: 'החרטומים אמרו אל פרעה: אצבע אלוהים היא!',
+    exampleNikud: 'הַחַרְטֻמִּים שֶׁל פַּרְעֹה לֹא הִצְלִיחוּ לַעֲשׂוֹת אֶת מַכַּת הַכִּנִּים.',
+    examplePlain: 'החרטומים של פרעה לא הצליחו לעשות את מכת הכינים.',
     level: 2,
   },
   {
@@ -171,7 +170,7 @@ export const CHUMASH_VOCAB: ChumashWordItem[] = [
     id: 'shemot-23',
     chumash: 'שמות',
     parasha: 'בשלח',
-    citation: 'שמות ט״ז, ט״ו',
+    citation: 'שמות ט״ז, ט״ז',
     textNikud: 'לִקְטוּ מִמֶּנּוּ',
     textPlain: 'לקטו ממנו',
     speechText: 'לִקְטוּ מִמֶּנּוּ',
