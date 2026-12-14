@@ -27,7 +27,6 @@ import type {
   ErrorCategory,
   GradeLevel,
   HolidayKey,
-  SagaCampaignId,
   StudentProfile,
   TeacherAssignment,
   TeacherProfile,
@@ -50,7 +49,7 @@ import {
   updateStudent,
 } from '../../services/dataStore';
 import { ClassPointsPanel } from './ClassPointsPanel';
-import { SAGA_CAMPAIGNS } from '../../data/rashiSagaBank';
+import { ACTIVE_SAGA_CAMPAIGNS, getSagaCampaignMeta } from '../../data/rashiSagaBank';
 import { PASSAGES_BANK } from '../../data/passagesBank';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
@@ -310,21 +309,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   const reportClass = reportStudent ? db.classrooms.find((c) => c.id === reportStudent.classId) : undefined;
 
   const homePracticeWords = useMemo(() => {
-    if (!reportClass) {
-      return VOCAB_BANK.slice(0, 3).map((v) => ({
-        he: v.textNikud,
-        def: v.meaningHe,
-        fr: v.meaningFr,
-      }));
-    }
-    const chumashTarget = reportClass.chumash === 'דברים' ? 'דברים' : 'שמות';
-    const cWords = CHUMASH_VOCAB.filter((w) => w.chumash === chumashTarget).slice(0, 2);
+    const cWords = CHUMASH_VOCAB.slice(0, 2);
     const fg = VOCAB_BANK.find((v) => v.category === 'false_gender');
     return [
       ...cWords.map((w) => ({ he: w.textNikud, def: w.meaningHe, fr: w.meaningFr })),
       ...(fg ? [{ he: fg.textNikud, def: fg.meaningHe, fr: fg.meaningFr }] : []),
     ];
-  }, [reportClass]);
+  }, []);
 
   const bilingualReportText = reportStudent
     ? `שלום להורים היקרים של ${reportStudent.name} (כיתה ${reportClass?.grade || 'ב'}׳${reportClass?.classNumber || 1})! 🌟\n` +
@@ -662,7 +653,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-              {(['saga-genizah', 'saga-hoopoe'] as SagaCampaignId[]).map((cid) => {
+              {ACTIVE_SAGA_CAMPAIGNS.map((cid) => {
                 const isActive = db.storyConfig.activeCampaigns.includes(cid);
                 return (
                   <button
@@ -678,8 +669,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                       setStatusBanner('📚 העלילות הפעילות של חבורת רש״י עודכנו בהצלחה.');
                     }}
                   >
-                    {isActive ? '✓ פעיל במקביל: ' : '+ הפעל: '}
-                    {SAGA_CAMPAIGNS[cid].badgeHe}
+                    {isActive ? '✓ פעיל: ' : '+ הפעל: '}
+                    {getSagaCampaignMeta(cid).badgeHe}
                   </button>
                 );
               })}
@@ -824,10 +815,11 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
             {asgKind === 'builtin_pack' ? (
               <select value={asgBuiltinId} onChange={(e) => setAsgBuiltinId(e.target.value)} style={{ padding: '0.55rem', borderRadius: 10, border: '1.5px solid var(--border-strong)' }}>
-                <option value="chumash-shemot">מילות חומש שמות (ושננתם)</option>
-                <option value="chumash-devarim">מילות חומש דברים (ושננתם)</option>
-                <option value="pas-winter-2">הבנת הנקרא: החסידות והעגורים</option>
+                <option value="chumash-shemot">מילות יציאת מצרים (אוניברסלי)</option>
+                <option value="pas-life-1">הבנת הנקרא: החבר החדש מצרפת</option>
+                <option value="pas-life-2">הבנת הנקרא: טיול לכותל המערבי בירושלים</option>
                 <option value="pas-hol-chanukah">הכנה לחנוכה (פניני הלכה)</option>
+                <option value="pas-y-l6-rashi">הבנת הנקרא: רש״י — המפרש הגדול מצרפת</option>
               </select>
             ) : (
               <div style={{ background: '#FAF8F2', padding: '0.85rem', borderRadius: 14, border: '1.5px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

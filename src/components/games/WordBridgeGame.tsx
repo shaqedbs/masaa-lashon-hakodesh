@@ -50,7 +50,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
   student,
-  classroom,
+  classroom: _classroom,
   initialTrack = 'chumash',
   assignment,
   onExit,
@@ -70,8 +70,6 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     Omit<ErrorEntry, 'id' | 'timestamp' | 'nextReviewAt' | 'attempts' | 'resolved'>[]
   >([]);
 
-  const targetChumash = classroom?.chumash === 'דברים' ? 'דברים' : 'שמות';
-
   const cards = useMemo<UnifiedWordCard[]>(() => {
     if (assignment?.kind === 'custom_words' && assignment.customWords?.length) {
       return assignment.customWords.map((cw: CustomWordItem) => ({
@@ -89,7 +87,10 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
     }
 
     if (track === 'chumash') {
-      const list = CHUMASH_VOCAB.filter((w) => w.chumash === targetChumash);
+      const nearLevel = CHUMASH_VOCAB.filter(
+        (w) => Math.abs(w.level - student.currentStation) <= 2
+      );
+      const list = nearLevel.length >= 6 ? nearLevel : CHUMASH_VOCAB;
       return shuffle(list).slice(0, 6).map((w) => ({
         id: w.id,
         textNikud: w.textNikud,
@@ -97,7 +98,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         speechText: w.speechText,
         meaningHe: w.meaningHe,
         meaningFr: w.meaningFr,
-        citation: `${w.citation} (פרשת ${w.parasha})`,
+        citation: `${w.citation} (יציאת מצרים)`,
         root: w.root,
         exampleNikud: w.exampleNikud,
         level: w.level,
@@ -154,7 +155,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         level: v.level,
         errorCategory: 'vocab',
       }));
-  }, [assignment, targetChumash, track]);
+  }, [assignment, student.currentStation, track]);
 
   const card = cards[index] || cards[0];
 
@@ -241,7 +242,7 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         </button>
         <div className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
           <BookMarked size={15} aria-hidden="true" />
-          {assignment ? assignment.title : 'גשר המילים והחומש'} • {index + 1}/{cards.length}
+          {assignment ? assignment.title : 'גשר המילים ויציאת מצרים'} • {index + 1}/{cards.length}
           {isQuiz && ' • מצב בוחן'}
         </div>
       </div>
@@ -250,10 +251,10 @@ export const WordBridgeGame: React.FC<WordBridgeGameProps> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           {(
             [
-              { id: 'chumash', label: `📜 חומש ${targetChumash} (ושננתם)` },
-              { id: 'everyday', label: '🏫 כיתה ויומיום' },
+              { id: 'chumash', label: '📜 מילות יציאת מצרים' },
+              { id: 'everyday', label: '🏫 בית ספר ויומיום' },
               { id: 'false_gender', label: '⚖️ מלכודות זכר/נקבה וביטויים' },
-              { id: 'winter_holidays', label: '🌧️ חורף, ציפורים וחגים' },
+              { id: 'winter_holidays', label: '🕯️ חגים וארץ ישראל' },
             ] as const
           ).map((t) => (
             <button

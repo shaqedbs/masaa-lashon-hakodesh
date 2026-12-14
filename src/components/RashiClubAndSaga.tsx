@@ -17,9 +17,10 @@ import type {
   StudentProfile,
 } from '../types/models';
 import {
+  ACTIVE_SAGA_CAMPAIGNS,
+  getSagaCampaignMeta,
   RASHI_EPISODES,
   RASHI_HEROES,
-  SAGA_CAMPAIGNS,
   type RashiEpisode,
 } from '../data/rashiSagaBank';
 import { playItemAudio, resolvePublicUrl, stopSpeech } from '../services/speechEngine';
@@ -53,16 +54,14 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
   onCompleteEpisode,
 }) => {
   const [subTab, setSubTab] = useState<'story' | 'album'>('story');
-  const [storySection, setStorySection] = useState<'main' | 'side'>('main');
   const [selectedMainCampaign, setSelectedMainCampaign] = useState<SagaCampaignId>(
-    storyConfig.activeCampaigns.includes(student.storyProgress.activeCampaignId)
+    ACTIVE_SAGA_CAMPAIGNS.includes(student.storyProgress.activeCampaignId)
       ? student.storyProgress.activeCampaignId
-      : storyConfig.activeCampaigns[0] || 'saga-genizah'
+      : ACTIVE_SAGA_CAMPAIGNS[0]
   );
   const ownedHeroes = student.storyProgress?.ownedHeroIds?.length
     ? student.storyProgress.ownedHeroIds
     : (['rashi-dani'] as RashiHeroId[]);
-  const [selectedSideHeroId, setSelectedSideHeroId] = useState<RashiHeroId>(ownedHeroes[0] || 'rashi-dani');
   const [activeEpisode, setActiveEpisode] = useState<RashiEpisode | null>(null);
   const [panelIdx, setPanelIdx] = useState(0);
   const [stagePhase, setStagePhase] = useState<'comic' | 'challenge' | 'reward'>('comic');
@@ -78,16 +77,19 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
   const completedEpisodes = student.storyProgress?.completedEpisodeIds || [];
   const collectedClues = student.storyProgress?.collectedClues || [];
 
-  const availableCampaignIds = storyConfig.activeCampaigns.length
-    ? storyConfig.activeCampaigns
-    : (['saga-genizah'] as SagaCampaignId[]);
+  const availableCampaignIds = storyConfig.activeCampaigns.filter((cid) =>
+    ACTIVE_SAGA_CAMPAIGNS.includes(cid)
+  );
+  const effectiveCampaignIds = availableCampaignIds.length
+    ? availableCampaignIds
+    : ACTIVE_SAGA_CAMPAIGNS;
 
   const availableMainCampaigns = useMemo(
     () =>
-      (['saga-genizah', 'saga-hoopoe'] as SagaCampaignId[]).filter(
-        (cid) => teacherUnlockedAll || availableCampaignIds.includes(cid)
+      ACTIVE_SAGA_CAMPAIGNS.filter(
+        (cid) => teacherUnlockedAll || effectiveCampaignIds.includes(cid)
       ),
-    [availableCampaignIds, teacherUnlockedAll]
+    [effectiveCampaignIds, teacherUnlockedAll]
   );
 
   const activeMainCampaignId: SagaCampaignId = availableMainCampaigns.includes(selectedMainCampaign)
@@ -100,25 +102,6 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
         (a, b) => a.episodeNumber - b.episodeNumber
       ),
     [activeMainCampaignId]
-  );
-
-  const visibleSideHeroes = useMemo(
-    () =>
-      teacherUnlockedAll
-        ? RASHI_HEROES
-        : RASHI_HEROES.filter((h) => ownedHeroes.includes(h.id)),
-    [ownedHeroes, teacherUnlockedAll]
-  );
-
-  const activeSideHero =
-    visibleSideHeroes.find((h) => h.id === selectedSideHeroId) || visibleSideHeroes[0] || RASHI_HEROES[0];
-
-  const activeSideEpisodes = useMemo(
-    () =>
-      RASHI_EPISODES.filter(
-        (ep) => ep.campaignId === 'hero-side' && ep.requiredHeroId === activeSideHero.id
-      ).sort((a, b) => a.episodeNumber - b.episodeNumber),
-    [activeSideHero.id]
   );
 
   const getEpisodeLockState = (ep: RashiEpisode, idx: number, list: RashiEpisode[]) => {
@@ -556,9 +539,9 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
         </div>
       )}
 
-      {/* SUBTAB 1: FOCUSED STORY HUB (NEXT ACTIVE EPISODE + COMPACT LISTS + OWNED SIDE STORIES) */}
+      {/* SUBTAB 1: FOCUSED STORY HUB (NEXT ACTIVE EPISODE + COMPACT LISTS) */}
       {subTab === 'story' && (() => {
-        const currentList = storySection === 'main' ? mainEpisodes : activeSideEpisodes;
+        const currentList = mainEpisodes;
         const nextIdx = currentList.findIndex((ep) => !completedEpisodes.includes(ep.id));
         const nextEp = nextIdx >= 0 ? currentList[nextIdx] : null;
         const nextState = nextEp ? getEpisodeLockState(nextEp, nextIdx, currentList) : null;
@@ -579,29 +562,16 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
 
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {/* Clean 2-section switcher: Main Story vs. My Owned Hero Stories */}
+            {/* Active Campaign Header */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  className={storySection === 'main' ? 'btn-primary' : 'btn-soft'}
-                  onClick={() => setStorySection('main')}
-                >
-                  📖 העלילה הראשית
-                </button>
-                <button
-                  type="button"
-                  className={storySection === 'side' ? 'btn-primary' : 'btn-soft'}
-                  onClick={() => setStorySection('side')}
-                >
-                  🃏 עלילות הקלפים שלי ({visibleSideHeroes.length})
-                </button>
-              </div>
+              <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.88rem' }}>
+                📖 {getSagaCampaignMeta(activeMainCampaignId).badgeHe}
+              </span>
 
-              {storySection === 'main' && availableMainCampaigns.length > 1 && (
+              {availableMainCampaigns.length > 1 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                   {availableMainCampaigns.map((cid) => {
-                    const meta = SAGA_CAMPAIGNS[cid];
+                    const meta = getSagaCampaignMeta(cid);
                     const active = activeMainCampaignId === cid;
                     return (
                       <button
@@ -621,29 +591,6 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Owned Hero selector (only for heroes the student already unlocked in the album) */}
-            {storySection === 'side' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
-                {visibleSideHeroes.map((h) => {
-                  const active = activeSideHero.id === h.id;
-                  const heroDoneCount = RASHI_EPISODES.filter(
-                    (ep) => ep.campaignId === 'hero-side' && ep.requiredHeroId === h.id && completedEpisodes.includes(ep.id)
-                  ).length;
-                  return (
-                    <button
-                      key={h.id}
-                      type="button"
-                      className={active ? 'btn-gold' : 'btn-soft'}
-                      style={{ padding: '0.38rem 0.78rem', fontSize: '0.86rem' }}
-                      onClick={() => setSelectedSideHeroId(h.id)}
-                    >
-                      {h.nameNikud} ({heroDoneCount}/3)
-                    </button>
-                  );
-                })}
-              </div>
-            )}
 
             {/* CENTERPIECE: NEXT ACTIVE EPISODE SPOTLIGHT */}
             {nextEp && nextState ? (
@@ -684,9 +631,7 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                         className="pill-badge"
                         style={{ background: nextHero.accentHex, color: '#FFFFFF', fontSize: '0.78rem' }}
                       >
-                        {storySection === 'main'
-                          ? `${SAGA_CAMPAIGNS[activeMainCampaignId].badgeHe} • פרק ${nextEp.episodeNumber} מתוך ${currentList.length}`
-                          : `עלילת ${activeSideHero.nameNikud} • פרק ${nextEp.episodeNumber} מתוך 3`}
+                        {`${getSagaCampaignMeta(activeMainCampaignId).badgeHe} • פרק ${nextEp.episodeNumber} מתוך ${currentList.length}`}
                       </span>
                       <span className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', fontSize: '0.78rem' }}>
                         {nextEp.clueEmoji} פרס: 🪙 {nextEp.rewardCoins}
@@ -749,13 +694,11 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                   כָּל הַכָּבוֹד! הִשְׁלַמְתָּ אֶת כָּל הַפְּרָקִים בָּעֲלִילָה זוֹ!
                 </h2>
                 <p style={{ margin: '0 0 0.85rem', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-                  אפשר לצפות שוב בכל פרק מהרשימה למטה או להמשיך לעלילות אישיות של הקלפים שלך.
+                  אפשר לצפות שוב בכל פרק מהרשימה למטה או לבקר באלבום קלפי החבורה שלך.
                 </p>
-                {storySection === 'main' && (
-                  <button type="button" className="btn-gold" onClick={() => setStorySection('side')}>
-                    🃏 לעלילות הקלפים שלי
-                  </button>
-                )}
+                <button type="button" className="btn-gold" onClick={() => setSubTab('album')}>
+                  🃏 לאלבום קלפי החבורה
+                </button>
               </section>
             )}
 
@@ -874,35 +817,6 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                 </div>
               </section>
             )}
-
-            {/* Gentle link to Card Album if more personal hero stories can be unlocked */}
-            {storySection === 'side' && !teacherUnlockedAll && ownedHeroes.length < RASHI_HEROES.length && (
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '0.6rem',
-                  padding: '0.8rem 1rem',
-                  borderRadius: 16,
-                  background: '#F5F3FF',
-                  border: '1.5px solid #DDD6FE',
-                }}
-              >
-                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#4C1D95' }}>
-                  🃏 יש עוד {RASHI_HEROES.length - ownedHeroes.length} דמויות באלבום — כל קלף שתשיג יפתח כאן עלילה אישית חדשה!
-                </span>
-                <button
-                  type="button"
-                  className="btn-gold"
-                  style={{ padding: '0.38rem 0.85rem', fontSize: '0.84rem' }}
-                  onClick={() => setSubTab('album')}
-                >
-                  לאלבום הקלפים ←
-                </button>
-              </div>
-            )}
           </div>
         );
       })()}
@@ -990,14 +904,10 @@ export const RashiClubAndSaga: React.FC<RashiClubAndSagaProps> = ({
                       <button
                         type="button"
                         className="btn-gold"
-                        onClick={() => {
-                          setStorySection('side');
-                          setSelectedSideHeroId(hero.id);
-                          setSubTab('story');
-                        }}
+                        onClick={() => setSubTab('story')}
                       >
                         <Sparkles size={16} aria-hidden="true" />
-                        שַׂחֵק בָּעֲלִילָה שֶׁל {hero.nameNikud} (3 פְּרָקִים)
+                        לַעֲלִילַת חֲבוּרַת רַשִׁ״י (12 פְּרָקִים)
                       </button>
                       <button
                         type="button"

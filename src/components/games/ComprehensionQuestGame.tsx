@@ -189,8 +189,7 @@ export const ComprehensionQuestGame: React.FC<ComprehensionQuestGameProps> = ({
             [
               { id: 'recommended', label: '⭐ מומלץ לי' },
               { id: 'holiday', label: '🕯️ חגים' },
-              { id: 'winter_nature', label: '🌧️ טבע וחורף' },
-              { id: 'kodesh_values', label: '📜 חומש ומידות' },
+              { id: 'kodesh_values', label: '📖 ערכים, יציאת מצרים ויומיום' },
               { id: 'all', label: `🌟 הכל (${PASSAGES_BANK.length})` },
             ] as const
           ).map((f) => (

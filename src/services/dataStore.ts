@@ -34,6 +34,8 @@ import {
   updateStealthMastery,
 } from './adaptiveEngine';
 import { isStreakProtectedSince, toIsoDate } from './hebrewCalendar';
+import { ACTIVE_SAGA_CAMPAIGNS, RASHI_EPISODES } from '../data/rashiSagaBank';
+import { PASSAGES_BANK } from '../data/passagesBank';
 
 const STORAGE_KEY = 'masaa_lashon_v3';
 const LAST_STUDENT_KEY = 'masaa_lashon_last_student_v3';
@@ -250,7 +252,7 @@ function buildSeedDatabase(): AppDatabase {
           resolved: false,
         },
       ],
-      completedPassages: ['pas-winter-1'],
+      completedPassages: ['pas-y-l1-shabbat'],
       completedQuests: [],
       completedHolidays: [],
       audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 0.85 },
@@ -308,7 +310,7 @@ function buildSeedDatabase(): AppDatabase {
           resolved: false,
         },
       ],
-      completedPassages: ['pas-life-1', 'pas-winter-2'],
+      completedPassages: ['pas-life-1', 'pas-life-2'],
       completedQuests: [],
       completedHolidays: [],
       audioPrefs: { ...DEFAULT_AUDIO_PREFS },
@@ -381,7 +383,7 @@ function buildSeedDatabase(): AppDatabase {
           resolved: false,
         },
       ],
-      completedPassages: ['pas-winter-3'],
+      completedPassages: ['pas-hol-chanukah'],
       completedQuests: [],
       completedHolidays: [],
       audioPrefs: { ...DEFAULT_AUDIO_PREFS },
@@ -433,7 +435,7 @@ function buildSeedDatabase(): AppDatabase {
       currentStation: 5,
       gateClearedStations: [1, 2, 3, 4],
       errorLog: [],
-      completedPassages: ['pas-winter-3', 'pas-winter-4', 'pas-science-bees'],
+      completedPassages: ['pas-hol-pesach', 'pas-y-l5-yam-suf', 'pas-y-l6-rashi'],
       completedQuests: [],
       completedHolidays: [],
       audioPrefs: { ...DEFAULT_AUDIO_PREFS, speed: 1.1 },
@@ -453,8 +455,8 @@ function buildSeedDatabase(): AppDatabase {
       id: 'asg-b1-shemot',
       classId: 'class-b1',
       teacherId,
-      title: 'חיזוק מילים מפרשת שמות (ושננתם)',
-      description: 'חזרה נעימה על 6 מילים מחומש שמות שנלמדו בכיתה השבוע',
+      title: 'חיזוק מילות יציאת מצרים',
+      description: 'חזרה נעימה על 6 מילים מסיפור יציאת מצרים',
       createdAt: yesterdayIso,
       targetType: 'class',
       isQuiz: false,
@@ -470,16 +472,16 @@ function buildSeedDatabase(): AppDatabase {
       },
     },
     {
-      id: 'asg-d1-winter',
+      id: 'asg-d1-kotel',
       classId: 'class-d1',
       teacherId,
-      title: 'הבנת הנקרא: הציפורים הנודדות בישראל',
+      title: 'הבנת הנקרא: טיול לכותל המערבי בירושלים',
       description: 'קריאה קולית ומציאת הוכחות מתוך הקטע',
       createdAt: yesterdayIso,
       targetType: 'class',
       isQuiz: false,
       kind: 'builtin_pack',
-      builtInPackId: 'pas-winter-3',
+      builtInPackId: 'pas-life-2',
       results: {
         'stu-yonatan': {
           completedAt: todayIso,
@@ -637,20 +639,87 @@ function buildSeedDatabase(): AppDatabase {
   };
 }
 
-function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
+const ACTIVE_PASSAGE_ID_SET = new Set(PASSAGES_BANK.map((p) => p.id));
+const ACTIVE_EPISODE_ID_SET = new Set(RASHI_EPISODES.map((e) => e.id));
+const ACTIVE_CLUE_SET = new Set(
+  RASHI_EPISODES.flatMap((e) => [e.clueTitleHe, `${e.clueEmoji} ${e.clueTitleHe}`])
+);
+const ACTIVE_CAMPAIGN_SET = new Set<SagaCampaignId>(ACTIVE_SAGA_CAMPAIGNS);
+
+export function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
   const seed = buildSeedDatabase();
+  const rawStoryConfig = rawDb.storyConfig || seed.storyConfig;
+  const sanitizedCampaigns = (rawStoryConfig.activeCampaigns || []).filter((c) =>
+    ACTIVE_CAMPAIGN_SET.has(c)
+  );
+  const safeStoryConfig: StoryConfig = {
+    ...rawStoryConfig,
+    activeCampaigns: sanitizedCampaigns.length ? sanitizedCampaigns : [...ACTIVE_SAGA_CAMPAIGNS],
+    previousSeasonSnapshot: rawStoryConfig.previousSeasonSnapshot
+      ? {
+          ...rawStoryConfig.previousSeasonSnapshot,
+          activeCampaigns: rawStoryConfig.previousSeasonSnapshot.activeCampaigns.filter((c) =>
+            ACTIVE_CAMPAIGN_SET.has(c)
+          ).length
+            ? rawStoryConfig.previousSeasonSnapshot.activeCampaigns.filter((c) =>
+                ACTIVE_CAMPAIGN_SET.has(c)
+              )
+            : [...ACTIVE_SAGA_CAMPAIGNS],
+        }
+      : undefined,
+  };
+
+  const sanitizedAssignments = (rawDb.assignments || seed.assignments).map((asg) => {
+    if (asg.kind !== 'builtin_pack' || !asg.builtInPackId) return asg;
+    if (asg.builtInPackId === 'chumash-devarim') {
+      return { ...asg, builtInPackId: 'chumash-shemot' };
+    }
+    if (asg.builtInPackId.startsWith('pas-') && !ACTIVE_PASSAGE_ID_SET.has(asg.builtInPackId)) {
+      return { ...asg, builtInPackId: PASSAGES_BANK[0]?.id || 'pas-life-2' };
+    }
+    return asg;
+  });
+
   return {
     ...seed,
     ...rawDb,
     version: 3,
     ulpanWorksheets: rawDb.ulpanWorksheets || seed.ulpanWorksheets,
-    storyConfig: rawDb.storyConfig || seed.storyConfig,
+    storyConfig: safeStoryConfig,
+    assignments: sanitizedAssignments,
     students: (rawDb.students || seed.students).map((s, idx) => {
       const seedMatch = seed.students.find((ss) => ss.id === s.id);
+      const rawSp = s.storyProgress || {
+        ownedHeroIds: ['rashi-dani'],
+        completedEpisodeIds: [],
+        collectedClues: [],
+        activeCampaignId: 'saga-genizah' as SagaCampaignId,
+      };
+      const safeCompletedPassages = (s.completedPassages || []).filter((id) =>
+        ACTIVE_PASSAGE_ID_SET.has(id)
+      );
+      const safeCompletedEpisodes = (rawSp.completedEpisodeIds || []).filter((id) =>
+        ACTIVE_EPISODE_ID_SET.has(id)
+      );
+      const safeCollectedClues = (rawSp.collectedClues || []).filter((clue) =>
+        ACTIVE_CLUE_SET.has(clue)
+      );
+      const safeActiveCampaign: SagaCampaignId = ACTIVE_CAMPAIGN_SET.has(rawSp.activeCampaignId)
+        ? rawSp.activeCampaignId
+        : 'saga-genizah';
+
+      const safeCheckpoint =
+        s.savedCheckpoint?.detail?.passageId &&
+        !ACTIVE_PASSAGE_ID_SET.has(s.savedCheckpoint.detail.passageId)
+          ? undefined
+          : s.savedCheckpoint;
+
       return {
         ...s,
         pinPlain: s.pinPlain ?? seedMatch?.pinPlain,
         studyRoomItems: s.studyRoomItems || [],
+        completedPassages: safeCompletedPassages,
+        savedCheckpoint: safeCheckpoint,
         avatar: {
           ...DEFAULT_BOYS_AVATAR,
           ...s.avatar,
@@ -660,11 +729,12 @@ function hydrateDatabase(rawDb: Partial<AppDatabase>): AppDatabase {
           sunglasses: s.avatar?.sunglasses || 'none',
           scarf: s.avatar?.scarf || 'none',
         },
-        storyProgress: s.storyProgress || {
-          ownedHeroIds: ['rashi-dani'],
-          completedEpisodeIds: [],
-          collectedClues: [],
-          activeCampaignId: 'saga-genizah',
+        storyProgress: {
+          ...rawSp,
+          ownedHeroIds: rawSp.ownedHeroIds?.length ? rawSp.ownedHeroIds : ['rashi-dani'],
+          completedEpisodeIds: safeCompletedEpisodes,
+          collectedClues: safeCollectedClues,
+          activeCampaignId: safeActiveCampaign,
         },
       };
     }),
@@ -993,9 +1063,10 @@ export function startNewStorySeason(
   db: AppDatabase,
   activeCampaigns: SagaCampaignId[]
 ): AppDatabase {
-  const nextCampaigns: SagaCampaignId[] = activeCampaigns.length
-    ? activeCampaigns
-    : ['saga-hoopoe'];
+  const validRequested = activeCampaigns.filter((c) => ACTIVE_CAMPAIGN_SET.has(c));
+  const nextCampaigns: SagaCampaignId[] = validRequested.length
+    ? validRequested
+    : [...ACTIVE_SAGA_CAMPAIGNS];
   const studentCampaignIds: Record<string, SagaCampaignId> = {};
   for (const s of db.students) {
     studentCampaignIds[s.id] = s.storyProgress?.activeCampaignId || 'saga-genizah';
@@ -1017,7 +1088,7 @@ export function startNewStorySeason(
       ...s,
       storyProgress: {
         ...s.storyProgress,
-        activeCampaignId: nextCampaigns[0] || 'saga-hoopoe',
+        activeCampaignId: nextCampaigns[0] || 'saga-genizah',
       },
     })),
   });

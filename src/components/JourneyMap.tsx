@@ -16,7 +16,7 @@ import {
 import type { Classroom, HolidayKey, StoryConfig, StudentProfile, TeacherAssignment } from '../types/models';
 import { STATION_META } from '../data/i18nGender';
 import { PASSAGES_BANK } from '../data/passagesBank';
-import { RASHI_HEROES, SAGA_CAMPAIGNS } from '../data/rashiSagaBank';
+import { getSagaCampaignMeta, RASHI_EPISODES, RASHI_HEROES } from '../data/rashiSagaBank';
 import { getActiveHolidayPrep, getHebrewDayInfo } from '../services/hebrewCalendar';
 import { isReadyForGateChallenge } from '../services/adaptiveEngine';
 import { resolvePublicUrl } from '../services/speechEngine';
@@ -47,7 +47,7 @@ interface JourneyMapProps {
 
 export const JourneyMap: React.FC<JourneyMapProps> = ({
   student,
-  classroom,
+  classroom: _classroom,
   assignments,
   storyConfig = { activeCampaigns: ['saga-genizah'], pacingMode: 'multi_month', seasonNumber: 1 },
   previewHolidayOverride,
@@ -158,7 +158,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
     }
 
     return {
-      badge: `📜 חומש ${classroom?.chumash || 'שמות'}`,
+      badge: '📜 מילות יציאת מצרים',
       title: 'תרגול מילים וביטויים יומי',
       subtitle: 'בחר משמעות נכונה וצבור מטבעות מאמץ',
       cta: 'התחל תרגול קצר ←',
@@ -170,7 +170,6 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
     student.currentStation,
     openMistakes.length,
     nextUnreadPassage,
-    classroom?.chumash,
     onNavigate,
   ]);
 
@@ -227,8 +226,11 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
   };
 
   const ownedCount = student.storyProgress?.ownedHeroIds?.length || 1;
-  const doneCount = student.storyProgress?.completedEpisodeIds?.length || 0;
-  const activeCamp = SAGA_CAMPAIGNS[storyConfig.activeCampaigns[0] || 'saga-genizah'];
+  const activeEpisodeIds = useMemo(() => new Set(RASHI_EPISODES.map((e) => e.id)), []);
+  const doneCount = (student.storyProgress?.completedEpisodeIds || []).filter((id) =>
+    activeEpisodeIds.has(id)
+  ).length;
+  const activeCamp = getSagaCampaignMeta(storyConfig.activeCampaigns[0]);
   const firstHero = RASHI_HEROES[0];
 
   return (
@@ -276,7 +278,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
           שָׁלוֹם {student.name}! תחנה {student.currentStation}: {currentMeta.name}
         </h1>
         <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'rgba(255, 255, 255, 0.92)', textShadow: '0 1px 4px rgba(0,0,0,0.4)' }}>
-          כיתה {classroom?.grade}׳{classroom?.classNumber} • חומש {classroom?.chumash || 'שמות'}
+          {currentMeta.subtitle}
         </p>
       </StudentLandscapeBanner>
 
@@ -414,11 +416,11 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({
           <div className="game-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.7rem' }}>
             <div>
               <div className="pill-badge" style={{ background: '#FEF3C7', color: '#92400E', marginBottom: '0.45rem' }}>
-                <Compass size={14} aria-hidden="true" /> חומש {classroom?.chumash || 'שמות'} ואוצר מילים
+                <Compass size={14} aria-hidden="true" /> אוצר מילים ויציאת מצרים
               </div>
-              <h3 style={{ fontSize: '1.12rem', marginBottom: '0.25rem' }}>גֶּשֶׁר הַמִּלִּים וְהַחֻמָּשׁ</h3>
+              <h3 style={{ fontSize: '1.12rem', marginBottom: '0.25rem' }}>גֶּשֶׁר הַמִּלִּים</h3>
               <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                מילים מהחומש (ושננתם), יומיום ומלכודות זכר/נקבה.
+                מילים מסיפור יציאת מצרים, יומיום, חגים ומלכודות זכר/נקבה.
               </p>
             </div>
             <button type="button" className="btn-primary" onClick={() => onNavigate({ view: 'word_bridge', track: 'chumash' })}>

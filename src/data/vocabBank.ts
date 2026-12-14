@@ -22,7 +22,6 @@ export interface VocabItem {
 }
 
 export const VOCAB_BANK: VocabItem[] = [
-  // --- EVERYDAY & SCHOOL (כיתות ב'–ד', דגשים שיעוריים ויומיומיים) ---
   {
     id: 'voc-01',
     category: 'school',
@@ -165,8 +164,6 @@ export const VOCAB_BANK: VocabItem[] = [
     examplePlain: 'הדוכיפת עוזרת לנו להתמצא במפת המסע.',
     level: 4,
   },
-
-  // --- FALSE GENDER TRAPS (מילים שמינן בעברית הפוך מצרפתית!) ---
   {
     id: 'fg-01',
     category: 'false_gender',
@@ -297,8 +294,6 @@ export const VOCAB_BANK: VocabItem[] = [
     examplePlain: 'בחורף נושבת רוח חזקה שעוזרת לציפורים לעוף.',
     level: 3,
   },
-
-  // --- NATURAL ISRAELI PHRASES (תיקון תרגום מילולי מצרפתית!) ---
   {
     id: 'il-01',
     category: 'israeli_phrases',
@@ -359,58 +354,6 @@ export const VOCAB_BANK: VocabItem[] = [
     examplePlain: 'צריך לשים לב לניקוד כדי לא לטעות בקריאה.',
     level: 3,
   },
-
-  // --- WINTER & MIGRATING BIRDS (חורף וציפורים נודדות) ---
-  {
-    id: 'wn-01',
-    category: 'winter_nature',
-    textNikud: 'נְדִידַת צִפֳּרִים',
-    textPlain: 'נדידת ציפורים',
-    speechText: 'נְדִידַת צִפּוֹרִים',
-    meaningHe: 'מַסָּע אָרֹךְ שֶׁל לַהֲקוֹת צִפֳּרִים מֵאֲרָצוֹת קָרוֹת לַאֲרָצוֹת חַמּוֹת',
-    meaningFr: 'la migration des oiseaux',
-    root: 'נ.ד.ד',
-    exampleNikud: 'בַּחֹרֶף אֶפְשָׁר לִרְאוֹת נְדִידַת צִפֳּרִים גְּדוֹלָה מֵעַל יִשְׂרָאֵל.',
-    examplePlain: 'בחורף אפשר לראות נדידת ציפורים גדולה מעל ישראל.',
-    level: 3,
-  },
-  {
-    id: 'wn-02',
-    category: 'winter_nature',
-    textNikud: 'חֲסִידָה',
-    textPlain: 'חסידה',
-    speechText: 'חֲסִידָה',
-    meaningHe: 'צִפּוֹר גְּדוֹלָה לְבָנָה עִם רַגְלַיִם אֲרֻכּוֹת שֶׁנּוֹדֶדֶת דֶּרֶךְ יִשְׂרָאֵל',
-    meaningFr: 'une cigogne',
-    root: 'ח.ס.ד',
-    exampleNikud: 'לַהֲקָה שֶׁל חֲסִידוֹת נָחָה בַּעֲמָקִים לִפְנֵי שֶׁמַּמְשִׁיכָה דָּרוֹמָה.',
-    examplePlain: 'להקה של חסידות נחה בעמקים לפני שממשיכה דרומה.',
-    level: 2,
-  },
-  {
-    id: 'wn-03',
-    category: 'winter_nature',
-    textNikud: 'עָגוּר',
-    textPlain: 'עגור',
-    speechText: 'עָגוּר',
-    meaningHe: 'עוֹף מַיִם גָּדוֹל וְאָפֹר שֶׁחַי בְּאֲגַם הַחוּלָה בַּחֹרֶף',
-    meaningFr: 'une grue (oiseau)',
-    exampleNikud: 'אַלְפֵי עֲגוּרִים מַגִּיעִים בַּסְּתָו וּבַחֹרֶף לַאֲגַם הַחוּלָה.',
-    examplePlain: 'אלפי עגורים מגיעים בסתיו ובחורף לאגם החולה.',
-    level: 3,
-  },
-  {
-    id: 'wn-04',
-    category: 'winter_nature',
-    textNikud: 'לַהֲקָה',
-    textPlain: 'להקה',
-    speechText: 'לַהֲקָה',
-    meaningHe: 'קְבוּצָה גְּדוֹלָה שֶׁל צִפֳּרִים הָעָפוֹת יַחַד בַּשָּׁמַיִם',
-    meaningFr: 'une nuée / un vol groupé d’oiseaux',
-    exampleNikud: 'לַהֲקַת הַצִּפֳּרִים עָפָה בְּצוּרַת חֵץ כְּדֵי לְהָקֵל עַל הַתְּעוּפָה.',
-    examplePlain: 'להקת הציפורים עפה בצורת חץ כדי להקל על התעופה.',
-    level: 3,
-  },
   {
     id: 'wn-05',
     category: 'winter_nature',
@@ -436,8 +379,6 @@ export const VOCAB_BANK: VocabItem[] = [
     examplePlain: 'לקחתי מטריה כי יורד גשם ברכה בחוץ.',
     level: 1,
   },
-
-  // --- HOLIDAYS (מועדי ישראל — פניני הלכה) ---
   {
     id: 'hol-01',
     category: 'holidays',

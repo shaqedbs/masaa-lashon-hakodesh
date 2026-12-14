@@ -20,7 +20,6 @@ import {
 import type {
   AppDatabase,
   FrenchLiteracy,
-  SagaCampaignId,
   StudentProfile,
   TeacherProfile,
   TimeInIsrael,
@@ -47,7 +46,7 @@ import {
   fileToPreviewDataUrl,
 } from '../../services/worksheetAnalyzer';
 import { ClassPointsPanel } from './ClassPointsPanel';
-import { SAGA_CAMPAIGNS } from '../../data/rashiSagaBank';
+import { ACTIVE_SAGA_CAMPAIGNS, getSagaCampaignMeta } from '../../data/rashiSagaBank';
 import { toIsoDate } from '../../services/hebrewCalendar';
 
 interface UlpanDashboardProps {
@@ -1046,7 +1045,7 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
               </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-              {(['saga-genizah', 'saga-hoopoe'] as SagaCampaignId[]).map((cid) => {
+              {ACTIVE_SAGA_CAMPAIGNS.map((cid) => {
                 const isActive = db.storyConfig.activeCampaigns.includes(cid);
                 return (
                   <button
@@ -1063,7 +1062,7 @@ export const UlpanDashboard: React.FC<UlpanDashboardProps> = ({
                     }}
                   >
                     {isActive ? '✓ ' : '+ '}
-                    {SAGA_CAMPAIGNS[cid].badgeHe}
+                    {getSagaCampaignMeta(cid).badgeHe}
                   </button>
                 );
               })}

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getActiveHolidayPrep,
   getHebrewDayInfo,
+  getHolidayMeta,
   getMultiYearHolidaySchedule,
   isStreakProtectedSince,
 } from '../hebrewCalendar';
@@ -13,10 +14,10 @@ import {
   getScaffoldingPolicy,
   updateStealthMastery,
 } from '../adaptiveEngine';
-import { DEFAULT_AUDIO_PREFS, DEFAULT_BOYS_AVATAR, loadDatabase } from '../dataStore';
+import { DEFAULT_AUDIO_PREFS, DEFAULT_BOYS_AVATAR, hydrateDatabase, loadDatabase } from '../dataStore';
 import { resolvePublicUrl } from '../speechEngine';
 import { analyzeHebrewWorksheetText } from '../worksheetAnalyzer';
-import type { StationNumber, StudentProfile } from '../../types/models';
+import type { HolidayKey, StationNumber, StudentProfile } from '../../types/models';
 import { g } from '../../data/i18nGender';
 import { CHUMASH_VOCAB } from '../../data/chumashVocab';
 import { VOCAB_BANK } from '../../data/vocabBank';
@@ -283,12 +284,21 @@ describe('Pre-generated Audio Manifest Completeness', () => {
     expect(new Set(PLACEMENT_QUESTIONS.map((q) => q.correctIdx)).size).toBeGreaterThan(1);
   });
 
-  it('includes complete 6-hero Rashi Club deck and 50 multi-month episodes across campaigns', () => {
+  it('includes complete 6-hero Rashi Club deck and 12 calibrated universal episodes in saga-genizah', () => {
     expect(RASHI_HEROES.length).toBe(6);
-    expect(RASHI_EPISODES.length).toBe(50);
-    expect(RASHI_EPISODES.filter((e) => e.campaignId === 'saga-genizah').length).toBe(20);
-    expect(RASHI_EPISODES.filter((e) => e.campaignId === 'saga-hoopoe').length).toBe(12);
-    expect(RASHI_EPISODES.filter((e) => e.campaignId === 'hero-side').length).toBe(18);
+    expect(RASHI_EPISODES.length).toBe(12);
+    expect(RASHI_EPISODES.every((e) => e.campaignId === 'saga-genizah')).toBe(true);
+    expect(RASHI_EPISODES.map((e) => e.episodeNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    for (let i = 1; i < RASHI_EPISODES.length; i++) {
+      expect(RASHI_EPISODES[i].requiredTotalEffortPoints).toBeGreaterThan(
+        RASHI_EPISODES[i - 1].requiredTotalEffortPoints
+      );
+    }
+    expect(CHUMASH_VOCAB.length).toBe(12);
+    expect(CHUMASH_VOCAB.every((w) => w.chumash === 'שמות')).toBe(true);
+    expect(VOCAB_BANK.length).toBe(33);
+    expect(READING_DETECTIVE_BANK.length).toBe(16);
+    expect(SENTENCE_BANK.length).toBe(9);
   });
 
   it('ships all clean Nano Banana avatar portraits and Rashi hero art on disk', () => {
@@ -324,13 +334,32 @@ describe('Pre-generated Audio Manifest Completeness', () => {
   });
 });
 
-describe('Year-Long Passages, Level-Adapted Tasks, Retry Feedback, and Option A Shop', () => {
-  it('provides at least 42 passages (>= 7 per level 1-6) with valid French translations, sentence parity, and proof bounds', () => {
-    expect(PASSAGES_BANK.length).toBeGreaterThanOrEqual(42);
+describe('Golden Core Passages, Level-Adapted Tasks, Retry Feedback, and Option A Shop', () => {
+  it('provides 17 universal passages (covering all 6 levels & all 9 holidays) with valid French translations, sentence parity, and proof bounds', () => {
+    expect(PASSAGES_BANK.length).toBe(17);
 
     for (const level of [1, 2, 3, 4, 5, 6] as StationNumber[]) {
       const count = PASSAGES_BANK.filter((p) => p.level === level).length;
-      expect(count, `Level ${level} passage count`).toBeGreaterThanOrEqual(7);
+      expect(count, `Level ${level} passage count`).toBeGreaterThanOrEqual(2);
+    }
+
+    const allHolidays: HolidayKey[] = [
+      'rosh_hashanah',
+      'yom_kippur',
+      'sukkot',
+      'chanukah',
+      'tu_bishvat',
+      'purim',
+      'pesach',
+      'yom_haatzmaut',
+      'shavuot',
+    ];
+    for (const hk of allHolidays) {
+      const meta = getHolidayMeta(hk);
+      expect(
+        PASSAGES_BANK.some((p) => p.id === meta.passageId),
+        `Missing active holiday passage ${meta.passageId} for ${hk}`
+      ).toBe(true);
     }
 
     for (const p of PASSAGES_BANK) {
@@ -359,6 +388,55 @@ describe('Year-Long Passages, Level-Adapted Tasks, Retry Feedback, and Option A 
         }
       }
     }
+  });
+
+  it('safely sanitizes archived episode, passage, clue, campaign, and assignment IDs from legacy localStorage', () => {
+    const legacyStu = makeTestStudent({
+      completedPassages: ['pas-life-1', 'pas-winter-1', 'pas-y-l6-devarim-shoftim'],
+      storyProgress: {
+        ownedHeroIds: ['rashi-dani'],
+        completedEpisodeIds: ['ep-gen-01', 'ep-hoo-01', 'ep-side-dani-1', 'ep-gen-14'],
+        collectedClues: ['🗝️ מפתח הפליז של ספריית רש״י', '❄️ פתית שלג מההר הגבוה'],
+        activeCampaignId: 'saga-hoopoe',
+      },
+      savedCheckpoint: {
+        view: 'comprehension',
+        detail: { passageId: 'pas-winter-4' },
+        savedAt: '2026-12-01T00:00:00.000Z',
+        labelHe: 'סיפור מאורכב',
+      },
+    });
+    const hydrated = hydrateDatabase({
+      storyConfig: {
+        activeCampaigns: ['saga-hoopoe'],
+        pacingMode: 'multi_month',
+        seasonNumber: 2,
+      },
+      students: [legacyStu],
+      assignments: [
+        {
+          id: 'asg-old',
+          classId: 'class-d1',
+          teacherId: 'teacher-1',
+          title: 'משימה ישנה',
+          description: '',
+          createdAt: '2026-12-01',
+          targetType: 'class',
+          isQuiz: false,
+          kind: 'builtin_pack',
+          builtInPackId: 'pas-winter-3',
+          results: {},
+        },
+      ],
+    });
+
+    expect(hydrated.storyConfig.activeCampaigns).toEqual(['saga-genizah']);
+    expect(hydrated.students[0].completedPassages).toEqual(['pas-life-1']);
+    expect(hydrated.students[0].storyProgress.completedEpisodeIds).toEqual(['ep-gen-01']);
+    expect(hydrated.students[0].storyProgress.collectedClues).toEqual(['🗝️ מפתח הפליז של ספריית רש״י']);
+    expect(hydrated.students[0].storyProgress.activeCampaignId).toBe('saga-genizah');
+    expect(hydrated.students[0].savedCheckpoint).toBeUndefined();
+    expect(PASSAGES_BANK.some((p) => p.id === hydrated.assignments[0].builtInPackId)).toBe(true);
   });
 
   it('builds level-adapted tasks cleanly for stations 1, 3, and 6', () => {
